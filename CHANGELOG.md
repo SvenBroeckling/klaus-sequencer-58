@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.5 – Klaus prüft die Weichen
+
+- Take-Ereignisse werden im Song und MIDI-Export an ihren tatsächlichen Pulspositionen ausgeführt
+- Wiederholungsblöcke werden für Playback und Export über dasselbe Datenmodell expandiert
+- Forward, Reverse, Ping-Pong und deterministisches Random werden im MIDI-Export berücksichtigt
+- Swing wird als abwechselnde MIDI-Tick-Dauer gerendert, ohne die Länge eines Step-Paars zu verändern
+- lokale und globale Live-Skips verändern den exportierten Ablauf zeitgenau
+- Probability verwendet dieselben stabilen Reihen-, Step- und Zyklusparameter wie die Live-Engine
+- Note-Offs werden an Clipgrenzen begrenzt; kein Export darf Noten in den nächsten Clip hängen lassen
+- interner SMF-Validator prüft Header, Type 1, 480 PPQ, Spurzahl, Chunklängen und Trackenden vor dem Speichern
+- deterministische Exporte und Take-Loop-Semantik werden automatisiert getestet
+
 ## 0.9.3 – Klaus schafft Platz für mehr Töne
 
 - der untere Piano-Roll-/Stepsequencer-Bereich lässt sich nun tatsächlich in der Höhe verändern

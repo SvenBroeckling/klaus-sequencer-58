@@ -461,6 +461,70 @@ pub struct PerformanceTake {
     pub loop_block: Option<PerformanceLoop>,
 }
 
+impl PerformanceTake {
+    pub fn expanded_actions(&self, duration: u64) -> Vec<(u64, PerformanceAction)> {
+        let base_end = self.events.last().map_or(96, |event| event.pulse.max(96));
+        let mut expanded = Vec::new();
+        if let Some(block) = &self.loop_block {
+            let start = block.start_pulse.min(block.end_pulse.saturating_sub(1));
+            let end = block.end_pulse.max(start + 1);
+            let span = end - start;
+            expanded.extend(
+                self.events
+                    .iter()
+                    .filter(|event| event.pulse < start)
+                    .map(|event| (event.pulse, event.action.clone())),
+            );
+            for pass in 0..u64::from(block.passes.max(1)) {
+                expanded.extend(
+                    self.events
+                        .iter()
+                        .filter(|event| event.pulse >= start && event.pulse < end)
+                        .map(|event| (event.pulse + pass * span, event.action.clone())),
+                );
+            }
+            let shift = u64::from(block.passes.saturating_sub(1)) * span;
+            expanded.extend(
+                self.events
+                    .iter()
+                    .filter(|event| event.pulse >= end)
+                    .map(|event| (event.pulse + shift, event.action.clone())),
+            );
+        } else {
+            expanded.extend(
+                self.events
+                    .iter()
+                    .map(|event| (event.pulse, event.action.clone())),
+            );
+        }
+        let expanded_end = expanded
+            .iter()
+            .map(|(pulse, _)| *pulse)
+            .max()
+            .unwrap_or(base_end)
+            .max(96);
+        let template = expanded.clone();
+        let mut offset = expanded_end;
+        while offset < duration {
+            expanded.extend(
+                template
+                    .iter()
+                    .map(|(pulse, action)| (pulse + offset, action.clone())),
+            );
+            offset += expanded_end;
+        }
+        expanded.retain(|(pulse, action)| {
+            *pulse < duration
+                && !matches!(
+                    action,
+                    PerformanceAction::TransportStart | PerformanceAction::TransportStop
+                )
+        });
+        expanded.sort_by_key(|(pulse, _)| *pulse);
+        expanded
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SongClipSource {
     Take { take_id: usize },

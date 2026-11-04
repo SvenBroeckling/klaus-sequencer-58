@@ -1389,7 +1389,7 @@ impl KlausApp {
                 .save_file()
         {
             self.save_status = match export_song(&self.project, &path) {
-                Ok(()) => format!("MIDI EXPORTIERT · {}", path.display()),
+                Ok(()) => format!("MIDI TYPE 1 GEPRÜFT + EXPORTIERT · {}", path.display()),
                 Err(error) => format!("MIDI-EXPORTFEHLER · {error}"),
             };
         }
@@ -2466,10 +2466,10 @@ impl KlausApp {
                     .iter()
                     .find(|take| take.id == take_id)
                     .map(|take| {
-                        take.events
-                            .iter()
-                            .filter(|event| event.pulse == 0)
-                            .map(|event| event.action.clone())
+                        take.expanded_actions(clip.total_pulses())
+                            .into_iter()
+                            .filter(|(pulse, _)| *pulse == 0)
+                            .map(|(_, action)| action)
                             .collect()
                     })
                     .unwrap_or_default();
@@ -2578,23 +2578,21 @@ impl KlausApp {
             return;
         };
         if let SongClipSource::Take { take_id } = clip.source {
-            let events = self
+            let actions = self
                 .project
                 .performance_takes
                 .iter()
                 .find(|take| take.id == take_id)
-                .map(|take| take.events.clone())
+                .map(|take| take.expanded_actions(clip.total_pulses()))
                 .unwrap_or_default();
-            let cycle = events.last().map_or(96, |event| event.pulse.max(96));
-            for pulse in previous.saturating_add(1)..=current {
-                let local = (pulse.saturating_sub(start)) % cycle;
-                for action in events
-                    .iter()
-                    .filter(|event| event.pulse == local)
-                    .map(|event| event.action.clone())
-                {
-                    self.apply_song_action(action);
-                }
+            let previous_local = previous.saturating_sub(start);
+            let current_local = current.saturating_sub(start);
+            for action in actions
+                .into_iter()
+                .filter(|(pulse, _)| *pulse > previous_local && *pulse <= current_local)
+                .map(|(_, action)| action)
+            {
+                self.apply_song_action(action);
             }
         }
     }

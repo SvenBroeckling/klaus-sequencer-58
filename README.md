@@ -1,6 +1,6 @@
 # K.L.A.U.S. Sequencer 58
 
-![K.L.A.U.S. Sequencer 58](KLAUS-Promobild-v0.9.png)
+![K.L.A.U.S. Sequencer 58](KLAUS-Promobild-v0.9.5.png)
 
 **Ketten-Looper für Arpeggien und unabhängige Steps**  
 Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in Rust, inspiriert von Berlin School, Modularsystemen, polyrhythmischen Verschiebungen und der begründeten Überzeugung, dass ein Step mehr als eine Note tragen darf.
@@ -8,7 +8,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 > „Warum nur einen? Alle brauchen zwei 303s.“  
 > — Klaus, vermutlich während einer völlig sachlichen Budgetbesprechung
 
-[![Version](https://img.shields.io/badge/version-0.9.4-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
+[![Version](https://img.shields.io/badge/version-0.9.5-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
 [![Rust](https://img.shields.io/badge/Rust-1.89%2B-cyan)](https://www.rust-lang.org/)
 [![Plattform](https://img.shields.io/badge/platform-Windows-57d2d2)](#systemanforderungen)
 [![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--or--later-9d69e3)](#lizenz)
@@ -18,7 +18,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 
 - [Was ist K.L.A.U.S.?](#was-ist-klaus)
 - [Projektstatus](#projektstatus)
-- [Neu in v0.9.4](#neu-in-v094)
+- [Neu in v0.9.5](#neu-in-v095)
 - [Download und Start](#download-und-start)
 - [Das Instrument](#das-instrument)
 - [Bedienkonzept](#bedienkonzept)
@@ -58,11 +58,22 @@ Das Resultat soll sowohl ein **Live-Instrument** als auch ein **Kompositionssequ
 
 ## Projektstatus
 
-K.L.A.U.S. ist ein funktionierender **v0.9-Prototyp**. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, Ratchets, Live-Skips, Arpeggiator, MIDI-Clock, kreativer Reihengenerator, Performance Capture und der Composer sind real implementiert. Das ist keine statische Designstudie.
+K.L.A.U.S. ist ein funktionierender **v0.9.5-Prototyp**. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, Ratchets, Live-Skips, Arpeggiator, MIDI-Clock, kreativer Reihengenerator, Performance Capture und der Composer sind real implementiert. Das ist keine statische Designstudie.
 
 Gleichzeitig gilt: Der Prototyp ist noch kein sicherheitskritisches Bühnenbetriebssystem für eine Marsmission. Vor einem Konzert sollte mensch das Setup mit dem eigenen MIDI-Interface und den verwendeten Instrumenten testen.
 
-## Neu in v0.9.4
+## Neu in v0.9.5
+
+`v0.9.5` macht den MIDI-Export verlässlich genug, dass Klaus seine Fahrkarte selbst kontrolliert:
+
+- Take-Ereignisse, Patternwechsel, Szenenstarts und Live-Skips werden an ihren tatsächlichen Pulspositionen exportiert.
+- Wiederholungsblöcke verwenden in Songwiedergabe und Export dieselbe expandierte Ereignisfolge.
+- Forward, Reverse, Ping-Pong, reproduzierbares Random und Swing werden im Standard MIDI File abgebildet.
+- Probability bleibt deterministisch; Ratchets und polyphone Gates erhalten saubere Zeitpunkte.
+- Note-Offs enden spätestens an Clipgrenzen, damit kein Ton unerlaubt in den Nachbarclip migriert.
+- Ein interner Validator prüft Type 1, 480 PPQ, Spurzahl, Chunklängen und Trackenden vor dem Speichern.
+
+### Seit v0.9.4 ebenfalls an Bord
 
 `v0.9.4` baut die Arbeit mit Noten und Szenen deutlich aus:
 
@@ -128,7 +139,7 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 
 Die aktuelle Windows-Version befindet sich unter [Releases](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases).
 
-1. `KLAUS-Sequencer-58-v0.9.4.exe` herunterladen.
+1. `KLAUS-Sequencer-58-v0.9.5.exe` herunterladen.
 2. Anwendung starten.
 3. MIDI-Ausgang und optional MIDI-Eingang auswählen.
 4. Gerät verbinden.
@@ -312,7 +323,11 @@ Jeder Clip besitzt einen Namen, eine Länge von 1 bis 256 Takten, Wiederholungen
 
 **MIDI EXPORT** im Composer erzeugt ein Standard MIDI File **Type 1** mit 480 PPQ. Die Datei enthält eine Tempo-/Taktspur und eine separate Spur pro Kette. Dadurch lässt sie sich in üblichen DAWs und Hardware-Sequencern strukturiert weiterverwenden.
 
-Exportiert werden MIDI-Kanäle, Bank Select MSB/LSB, Program Change, polyphone Noten, Cliptransposition, Probability und Ratchets. Probability ist deterministisch: Derselbe Song ergibt denselben Export. Ketten mit unterschiedlichen Step-Divisionen behalten ihr jeweiliges Raster. Live-MIDI-Eingaben außerhalb gespeicherter Takes werden erwartungsgemäß nicht hellseherisch ergänzt; selbst Klaus hat Grenzen, auch wenn er sie gern mit einem Patchkabel dekoriert.
+Exportiert werden MIDI-Kanäle, Bank Select MSB/LSB, Program Change, polyphone Noten, Cliptransposition, Probability und Ratchets. Probability ist deterministisch: Derselbe Song ergibt denselben Export. Ketten mit unterschiedlichen Step-Divisionen behalten ihr jeweiliges Raster.
+
+Seit v0.9.5 werden Take-Ereignisse an ihren wirklichen Pulspositionen gerendert. Das gilt auch für Patternwechsel, Szenenstarts und Live-Skips innerhalb eines Takes. Wiederholungsblöcke benutzen in Songwiedergabe und Export dieselbe expandierte Ereignisfolge. Forward, Reverse, Ping-Pong und Random werden berücksichtigt; Random bleibt reproduzierbar. Swing verändert abwechselnd die Dauer gerader und ungerader Steps, bewahrt jedoch die gemeinsame Länge des Step-Paars.
+
+Vor dem Schreiben validiert K.L.A.U.S. die erzeugte Datei selbst: SMF-Header, Type 1, 480 PPQ, Anzahl und Länge aller Track-Chunks sowie jedes End-of-Track-Ereignis müssen stimmen. Note-Offs werden spätestens an der Clipgrenze gesetzt. Live-MIDI-Eingaben außerhalb gespeicherter Takes werden erwartungsgemäß nicht hellseherisch ergänzt; selbst Klaus hat Grenzen, auch wenn er sie gern mit einem Patchkabel dekoriert.
 
 ## Patterns und Ketten
 

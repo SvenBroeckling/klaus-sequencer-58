@@ -1,8 +1,12 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
 use crate::engine::probability_hits;
-use crate::model::{LaneKind, PerformanceAction, Project, SongClipSource, StepDivision, StepState};
+use crate::model::{
+    ClipTransition, Direction, LaneKind, PerformanceAction, Project, STEPS_PER_LANE,
+    SongClipSource, StepDivision, StepState,
+};
 
 const PPQ: u16 = 480;
 
@@ -32,8 +36,47 @@ pub fn export_song(project: &Project, path: &Path) -> Result<(), String> {
         bytes.extend_from_slice(&(track.len() as u32).to_be_bytes());
         bytes.extend_from_slice(&track);
     }
+    validate_smf(&bytes, project.chains.len() + 1)?;
     fs::write(path, bytes)
         .map_err(|error| format!("MIDI-Datei konnte nicht geschrieben werden: {error}"))
+}
+
+fn validate_smf(bytes: &[u8], expected_tracks: usize) -> Result<(), String> {
+    if bytes.len() < 14
+        || &bytes[..4] != b"MThd"
+        || u32::from_be_bytes(bytes[4..8].try_into().unwrap_or_default()) != 6
+    {
+        return Err("Interne MIDI-Prüfung: ungültiger Header".to_owned());
+    }
+    if u16::from_be_bytes([bytes[8], bytes[9]]) != 1
+        || usize::from(u16::from_be_bytes([bytes[10], bytes[11]])) != expected_tracks
+        || u16::from_be_bytes([bytes[12], bytes[13]]) != PPQ
+    {
+        return Err("Interne MIDI-Prüfung: Format, Spurzahl oder PPQ stimmen nicht".to_owned());
+    }
+    let mut cursor = 14usize;
+    let mut tracks = 0usize;
+    while cursor < bytes.len() {
+        if cursor + 8 > bytes.len() || &bytes[cursor..cursor + 4] != b"MTrk" {
+            return Err("Interne MIDI-Prüfung: beschädigter Track-Chunk".to_owned());
+        }
+        let length =
+            u32::from_be_bytes(bytes[cursor + 4..cursor + 8].try_into().unwrap_or_default())
+                as usize;
+        cursor += 8;
+        let end = cursor
+            .checked_add(length)
+            .ok_or("Interne MIDI-Prüfung: Track zu groß")?;
+        if end > bytes.len() || length < 4 || !bytes[cursor..end].ends_with(&[0xFF, 0x2F, 0]) {
+            return Err("Interne MIDI-Prüfung: Trackende fehlt".to_owned());
+        }
+        cursor = end;
+        tracks += 1;
+    }
+    if tracks != expected_tracks {
+        return Err("Interne MIDI-Prüfung: Trackzahl weicht ab".to_owned());
+    }
+    Ok(())
 }
 
 fn tempo_track(bpm: f32) -> Vec<u8> {
@@ -49,18 +92,20 @@ fn tempo_track(bpm: f32) -> Vec<u8> {
 
 fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String> {
     let chain = project.chains.get(chain_index).ok_or("Unbekannte Kette")?;
+    let chain_name = chain.name.clone();
     let channel = chain.route.channel.clamp(1, 16) - 1;
+    let sound = chain.route.sound.clone();
     let mut events = Vec::new();
-    add_text(&mut events, 0, 0x03, &chain.name);
-    if chain.route.sound.enabled {
-        if let Some(msb) = chain.route.sound.bank_msb {
+    add_text(&mut events, 0, 0x03, &chain_name);
+    if sound.enabled {
+        if let Some(msb) = sound.bank_msb {
             events.push(Event {
                 tick: 0,
                 order: 0,
                 data: vec![0xB0 | channel, 0, msb],
             });
         }
-        if let Some(lsb) = chain.route.sound.bank_lsb {
+        if let Some(lsb) = sound.bank_lsb {
             events.push(Event {
                 tick: 0,
                 order: 0,
@@ -70,49 +115,98 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
         events.push(Event {
             tick: 0,
             order: 0,
-            data: vec![0xC0 | channel, chain.route.sound.program],
+            data: vec![0xC0 | channel, sound.program],
         });
     }
     let mut state = project.clone();
+    let mut live_skips = BTreeSet::new();
     let mut clip_start = 0u64;
+    let mut sequence_position = 0u64;
+    let mut random_state = 58_u64
+        .wrapping_add(chain_index as u64)
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15);
     for clip in &project.song_clips {
-        apply_clip_source(&mut state, clip.source);
         let clip_ticks = clip.total_pulses() * 20;
-        let step_ticks = division_ticks(chain.division);
-        let steps: Vec<_> = chain
-            .lane_ids
-            .iter()
-            .filter_map(|lane| state.lanes.get(*lane))
-            .flat_map(|lane| lane.steps.iter().map(move |step| (lane.kind, step)))
-            .filter(|(_, step)| step.state != StepState::Skip)
-            .collect();
-        if steps.is_empty() {
-            clip_start += clip_ticks;
-            continue;
+        let clip_end = clip_start + clip_ticks;
+        if clip.transition == ClipTransition::Restart {
+            sequence_position = 0;
         }
+        let actions = clip_actions(project, clip.source, clip.total_pulses());
+        let mut action_cursor = 0usize;
         let mut tick = 0u64;
-        let mut cycle = 0u64;
         while tick < clip_ticks {
-            let index = ((tick / step_ticks) as usize) % steps.len();
-            if index == 0 && tick > 0 {
-                cycle += 1;
+            let pulse = tick / 20;
+            while let Some((action_pulse, action)) = actions.get(action_cursor) {
+                if *action_pulse > pulse {
+                    break;
+                }
+                apply_action(&mut state, &mut live_skips, action.clone());
+                action_cursor += 1;
             }
-            let (kind, step) = steps[index];
+
+            let Some(current_chain) = state.chains.get(chain_index).cloned() else {
+                break;
+            };
+            let playable: Vec<usize> = (0..current_chain.lane_ids.len() * STEPS_PER_LANE)
+                .filter(|flat| {
+                    let lane_offset = flat / STEPS_PER_LANE;
+                    let step_index = flat % STEPS_PER_LANE;
+                    let Some(lane_id) = current_chain.lane_ids.get(lane_offset) else {
+                        return false;
+                    };
+                    state
+                        .lanes
+                        .get(*lane_id)
+                        .and_then(|lane| lane.steps.get(step_index))
+                        .is_some_and(|step| {
+                            step.state != StepState::Skip
+                                && !live_skips.contains(&(*lane_id, step_index))
+                        })
+                })
+                .collect();
+            if playable.is_empty() {
+                break;
+            }
+            let playable_index = direction_index(
+                current_chain.direction,
+                playable.len(),
+                sequence_position,
+                &mut random_state,
+            );
+            let flat = playable[playable_index];
+            let lane_id = current_chain.lane_ids[flat / STEPS_PER_LANE];
+            let step_index = flat % STEPS_PER_LANE;
+            let Some(lane) = state.lanes.get(lane_id) else {
+                break;
+            };
+            let Some(step) = lane.steps.get(step_index) else {
+                break;
+            };
+            let step_ticks = swung_step_ticks(
+                current_chain.division,
+                current_chain.swing,
+                sequence_position as usize,
+            );
+            let cycle = sequence_position / playable.len() as u64;
             if step.state == StepState::Active
-                && probability_hits(58, chain_index, index, cycle, step.probability)
+                && probability_hits(58, lane_id, step_index, cycle, step.probability)
             {
                 let ratchets = u64::from(step.ratchets.clamp(1, 8));
                 let slice = (step_ticks / ratchets).max(1);
                 for ratchet in 0..ratchets {
                     for note in &step.notes {
-                        let pitch = if kind == LaneKind::Melody {
+                        let pitch = if lane.kind == LaneKind::Melody {
                             (i16::from(note.pitch) + i16::from(clip.transpose)).clamp(0, 127) as u8
                         } else {
                             note.pitch
                         };
                         let on = clip_start + tick + ratchet * slice;
-                        let off = on
-                            + ((slice as f32 * note.gate.clamp(0.05, 0.98)).round() as u64).max(1);
+                        if on >= clip_end {
+                            continue;
+                        }
+                        let off = (on
+                            + ((slice as f32 * note.gate.clamp(0.05, 0.98)).round() as u64).max(1))
+                        .min(clip_end);
                         events.push(Event {
                             tick: on,
                             order: 1,
@@ -127,6 +221,7 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
                 }
             }
             tick += step_ticks;
+            sequence_position = sequence_position.wrapping_add(1);
         }
         clip_start += clip_ticks;
     }
@@ -134,50 +229,87 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
     encode_track(events, clip_start)
 }
 
-fn apply_clip_source(project: &mut Project, source: SongClipSource) {
+fn clip_actions(
+    project: &Project,
+    source: SongClipSource,
+    duration: u64,
+) -> Vec<(u64, PerformanceAction)> {
     match source {
         SongClipSource::Scene { scene_id } => {
+            vec![(0, PerformanceAction::SceneLaunch { scene_id })]
+        }
+        SongClipSource::Take { take_id } => project
+            .performance_takes
+            .iter()
+            .find(|take| take.id == take_id)
+            .map(|take| take.expanded_actions(duration))
+            .unwrap_or_default(),
+    }
+}
+
+fn apply_action(
+    project: &mut Project,
+    live_skips: &mut BTreeSet<(usize, usize)>,
+    action: PerformanceAction,
+) {
+    match action {
+        PerformanceAction::SceneLaunch { scene_id } => {
             if let Some(index) = project.scenes.iter().position(|scene| scene.id == scene_id) {
                 let _ = project.apply_scene(index);
             }
         }
-        SongClipSource::Take { take_id } => {
-            let actions = project
-                .performance_takes
+        PerformanceAction::PatternChange {
+            chain_id,
+            pattern_id,
+        } => {
+            let chain = project.chains.iter().position(|item| item.id == chain_id);
+            let pattern = project
+                .patterns
                 .iter()
-                .find(|take| take.id == take_id)
-                .map(|take| {
-                    take.events
-                        .iter()
-                        .map(|event| event.action.clone())
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
-            for action in actions {
-                match action {
-                    PerformanceAction::SceneLaunch { scene_id } => {
-                        if let Some(index) =
-                            project.scenes.iter().position(|scene| scene.id == scene_id)
-                        {
-                            let _ = project.apply_scene(index);
-                        }
-                    }
-                    PerformanceAction::PatternChange {
-                        chain_id,
-                        pattern_id,
-                    } => {
-                        let chain = project.chains.iter().position(|item| item.id == chain_id);
-                        let pattern = project
-                            .patterns
-                            .iter()
-                            .position(|item| item.id == pattern_id);
-                        if let (Some(chain), Some(pattern)) = (chain, pattern) {
-                            let _ = project.apply_chain_pattern(chain, pattern);
-                        }
-                    }
-                    _ => {}
-                }
+                .position(|item| item.id == pattern_id);
+            if let (Some(chain), Some(pattern)) = (chain, pattern) {
+                let _ = project.apply_chain_pattern(chain, pattern);
             }
+        }
+        PerformanceAction::LiveSkip {
+            lane,
+            step,
+            enabled,
+        } => {
+            if enabled {
+                live_skips.insert((lane, step));
+            } else {
+                live_skips.remove(&(lane, step));
+            }
+        }
+        PerformanceAction::TransportStart | PerformanceAction::TransportStop => {}
+    }
+}
+
+fn direction_index(
+    direction: Direction,
+    length: usize,
+    position: u64,
+    random_state: &mut u64,
+) -> usize {
+    match direction {
+        Direction::Forward => position as usize % length,
+        Direction::Reverse => length - 1 - position as usize % length,
+        Direction::PingPong if length > 1 => {
+            let phase = position as usize % (2 * length - 2);
+            if phase < length {
+                phase
+            } else {
+                2 * length - 2 - phase
+            }
+        }
+        Direction::PingPong => 0,
+        Direction::Random if position == 0 => 0,
+        Direction::Random => {
+            *random_state ^= *random_state >> 12;
+            *random_state ^= *random_state << 25;
+            *random_state ^= *random_state >> 27;
+            random_state.wrapping_mul(0x2545_F491_4F6C_DD1D) as usize % length
         }
     }
 }
@@ -190,6 +322,16 @@ fn division_ticks(value: StepDivision) -> u64 {
         StepDivision::Sixteenth => 120,
         StepDivision::SixteenthTriplet => 80,
         StepDivision::ThirtySecond => 60,
+    }
+}
+
+fn swung_step_ticks(division: StepDivision, swing: f32, position: usize) -> u64 {
+    let base = division_ticks(division) as f32;
+    let swing = swing.clamp(0.5, 0.75);
+    if position.is_multiple_of(2) {
+        (base * 2.0 * swing).round() as u64
+    } else {
+        (base * 2.0 * (1.0 - swing)).round() as u64
     }
 }
 
@@ -231,8 +373,11 @@ fn write_vlq(mut value: u64, out: &mut Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
-    use super::export_song;
-    use crate::model::{Project, SongClipSource};
+    use super::{direction_index, export_song, swung_step_ticks};
+    use crate::model::{
+        Direction, PerformanceAction, PerformanceEvent, PerformanceLoop, PerformanceTake, Project,
+        SongClipSource, StepDivision,
+    };
     #[test]
     fn exports_type_one_song() {
         let mut project = Project::demo();
@@ -243,6 +388,86 @@ mod tests {
         let bytes = std::fs::read(&path).unwrap();
         assert_eq!(&bytes[..4], b"MThd");
         assert_eq!(u16::from_be_bytes([bytes[8], bytes[9]]), 1);
+        assert_eq!(
+            u16::from_be_bytes([bytes[10], bytes[11]]) as usize,
+            project.chains.len() + 1
+        );
+        let second = std::env::temp_dir().join("klaus58-export-test-2.mid");
+        export_song(&project, &second).unwrap();
+        assert_eq!(bytes, std::fs::read(&second).unwrap());
         let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(second);
+    }
+
+    #[test]
+    fn directions_and_swing_are_rendered_deterministically() {
+        let mut random = 58;
+        assert_eq!(
+            (0..4)
+                .map(|n| direction_index(Direction::Forward, 4, n, &mut random))
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 3]
+        );
+        assert_eq!(
+            (0..4)
+                .map(|n| direction_index(Direction::Reverse, 4, n, &mut random))
+                .collect::<Vec<_>>(),
+            vec![3, 2, 1, 0]
+        );
+        assert_eq!(
+            (0..7)
+                .map(|n| direction_index(Direction::PingPong, 4, n, &mut random))
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 3, 2, 1, 0]
+        );
+        let long = swung_step_ticks(StepDivision::Sixteenth, 0.60, 0);
+        let short = swung_step_ticks(StepDivision::Sixteenth, 0.60, 1);
+        assert!(long > short);
+        assert_eq!(long + short, 240);
+    }
+
+    #[test]
+    fn take_loops_expand_actions_at_their_real_pulses() {
+        let take = PerformanceTake {
+            id: 0,
+            name: "LOOP".to_owned(),
+            events: vec![
+                PerformanceEvent {
+                    pulse: 24,
+                    action: PerformanceAction::LiveSkip {
+                        lane: 0,
+                        step: 1,
+                        enabled: true,
+                    },
+                },
+                PerformanceEvent {
+                    pulse: 48,
+                    action: PerformanceAction::LiveSkip {
+                        lane: 0,
+                        step: 1,
+                        enabled: false,
+                    },
+                },
+                PerformanceEvent {
+                    pulse: 96,
+                    action: PerformanceAction::TransportStop,
+                },
+            ],
+            loop_block: Some(PerformanceLoop {
+                start_pulse: 24,
+                end_pulse: 72,
+                passes: 3,
+            }),
+        };
+        let actions = take.expanded_actions(240);
+        let pulses: Vec<_> = actions.iter().map(|(pulse, _)| *pulse).collect();
+        assert!(pulses.contains(&24));
+        assert!(pulses.contains(&72));
+        assert!(pulses.contains(&120));
+        assert!(
+            !actions
+                .iter()
+                .any(|(_, action)| matches!(action, PerformanceAction::TransportStop))
+        );
     }
 }
