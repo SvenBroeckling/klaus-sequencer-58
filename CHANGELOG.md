@@ -1,21 +1,31 @@
 # Changelog
 
-## Unveröffentlicht – auf dem Weg zu 1.1
+## 1.1.0 – Klaus bekommt Fingerspitzengefühl (Dezember 2026)
 
-- kompaktes Layout für kleine logische Fenster, etwa Convertibles mit 1920 × 1280 bei 150 und 200 %: MIDI-Leiste klappt unter 900 Punkten Höhe ein und lässt sich über **MIDI** zurückholen
+K.L.A.U.S. passt jetzt auch auf kleine Convertibles bei hoher Windows-Skalierung und lernt die üblichen Touch-Gesten.
+
+### Skalierung und kompaktes Layout
+
+- kompaktes Layout für kleine logische Fenster, etwa Convertibles mit 1920 × 1280 bei 150 und 200 %: Die MIDI-Leiste klappt unter 900 Punkten Höhe ein und lässt sich über **MIDI** zurückholen
 - in schmalen Fenstern wandert die MIDI-Clock in die MIDI-Leiste, Reihentasten werden schmaler, Dateiname und Szenenstatus stehen im Tooltip
 - korrigiert: Bei 200 % ragte das Piano-Roll unten aus dem Fenster, die Projektleiste rechts heraus, und M/S der Matrixzeilen waren abgeschnitten; die Stepbreite rechnet jetzt mit den echten Abständen des Themes
-- Piano-Roll startet so hoch, dass alle acht Matrixreihen sichtbar bleiben; unter 700 Punkten eingeklappt; neue Taste EINKLAPPEN/AUSKLAPPEN
+- das Piano-Roll startet so hoch, dass alle acht Matrixreihen sichtbar bleiben, unter 700 Punkten eingeklappt; neue Taste EINKLAPPEN/AUSKLAPPEN
 - Mindestfenster 900 × 600 statt 1024 × 720, passt damit auch bei 200 %
 - UI-Größe 80–150 % per Strg + / - / 0 oder im INFO-Fenster, gespeichert in `settings.klaus58.json`
-- Infofenster zeigt die Version ohne „PROTOTYPE“
-- Layout-Test für 1920 × 1280 bei 100, 125, 150 und 200 % sowie das Mindestfenster
+- Layout-Test für 1920 × 1280 bei 100, 125, 150 und 200 % sowie für das Mindestfenster
+
+### Touch-Gesten
+
 - **Steps malen:** Wischen über eine Matrixzeile setzt alle berührten Steps auf denselben Zustand (aktiv oder still; im Perform-Modus Live-Skips); ein Tipp ohne Wischen bleibt ein Tipp, und während des Strichs scrollt die Matrix nicht
 - **Langes Drücken** wirkt wie Rechtsklick: auf Matrix-Steps Skip, auf Stepnummern im Piano-Roll Auswahl erweitern
 - **Spreizen** zoomt Composer und Take-Zeitleiste, im Piano-Roll werden die Notenzeilen bis aufs Doppelte größer; Touchpad-Spreizen und Strg + Mausrad wirken genauso
 - **Doppeltipp** auf Lineal, Marker- oder Clipzeile im Composer und auf die Take-Zeitleiste passt den Zoom ein
-- Hinweiszeile der Matrix nennt die Gesten; rechts steht jetzt die echte aktive Szene und der Projekttitel statt eines festen Platzhalters
 - Tests spielen Wischen, langes Drücken, Doppeltipp und Spreizen als echte Eingaben ab
+
+### Kleinigkeiten
+
+- die Hinweiszeile der Matrix nennt die Gesten; rechts steht die echte aktive Szene und der Projekttitel statt eines festen Platzhalters
+- das Infofenster zeigt die Version ohne „PROTOTYPE“
 
 ## 1.0.0 – Klaus geht auf Tour (Dezember 2026)
 
