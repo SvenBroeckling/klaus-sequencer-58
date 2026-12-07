@@ -281,6 +281,14 @@ impl KlausApp {
                     if ui.button("ROLLENPROFIL ZURÜCKSETZEN").clicked() {
                         action = Some(GeneratorAction::ResetProfile);
                     }
+                    ui.separator();
+                    if ui
+                        .button(RichText::new("GANZE SZENE …").color(theme::ACID))
+                        .on_hover_text("Alle Reihen mit abgestimmten Rollen erzeugen")
+                        .clicked()
+                    {
+                        action = Some(GeneratorAction::OpenSceneGenerator);
+                    }
                 });
                 ui.label(RichText::new(status).color(theme::ACID).size(9.0));
             });
@@ -311,6 +319,7 @@ impl KlausApp {
                 self.generator_preview = None;
                 self.generator_status = "ROLLENPROFIL ZURÜCKGESETZT".to_owned();
             }
+            Some(GeneratorAction::OpenSceneGenerator) => self.scene_generator_open = true,
             None => {}
         }
     }

@@ -325,7 +325,17 @@ Die Regler trennen musikalische Eigenschaften bewusst voneinander:
 
 Ein Seed ist kein dekorativer Maschinenraumaufkleber: Gleiche Einstellungen mit gleichem Seed liefern exakt dasselbe Ergebnis. **Variante** erhöht den Seed und erzeugt eine neue Fassung. **Mutieren** ersetzt nur den eingestellten Anteil der vorhandenen Reihe. Noten, Rhythmus und Ausdruck lassen sich getrennt sperren.
 
-Alle Ergebnisse erscheinen zuerst in einer 16-Step-Vorschau. Erst **Übernehmen** verändert die musikalischen Steps der Reihe; **Verwerfen** lässt sie unberührt. Generator-Einstellungen selbst werden als Teil des Projekts gespeichert. Der Generatorplan enthält bereits Profile für alle acht Reihen, damit eine spätere szenenweite Erzeugung ohne Datenmodell-Akrobatik folgen kann. Klaus hat die ganze Band im Notizbuch, dirigiert zunächst aber absichtlich erst einmal eine Reihe zuverlässig.
+Alle Ergebnisse erscheinen zuerst in einer 16-Step-Vorschau. Erst **Übernehmen** verändert die musikalischen Steps der Reihe; **Verwerfen** lässt sie unberührt. Generator-Einstellungen selbst werden als Teil des Projekts gespeichert. Der Generatorplan enthält Profile für alle acht Reihen; der Szenengenerator nutzt sie gemeinsam.
+
+### Ganze Szenen mit abgestimmten Rollen
+
+**GANZE SZENE …** im Generatorfenster öffnet den Szenengenerator. Er erzeugt alle acht Reihen auf einmal, jede in ihrer Rolle (Bass-Puls, Ostinato, Arpeggio, Akkord-Puls, Gegenmelodie, Satellit, Drum-Puls, Percussion). Die Rollen hören dabei aufeinander:
+
+- **Harmonie:** Eine gemeinsame Akkordfolge über den Takt, gebildet aus Dreiklängen der gewählten Skala: **BORDUN** (I), **PENDEL** (I–IV), **KADENZ** (I–VI–IV–V) oder **AUFSTIEG** (I–II–III–V). Der Bass setzt auf schweren Zählzeiten den Grundton, der Akkord-Puls spielt den Akkord, Ostinato und Arpeggio landen auf jeder Viertel auf einem Akkordton, Gegenmelodie und Satellit auf 1 und 3.
+- **Rhythmus:** Der Bass weicht der Kick aus und rutscht hinter sie, nur auf 1 und 3 dürfen beide zusammen. Die Gegenmelodie antwortet dem Ostinato, statt ihm ins Wort zu fallen.
+- **Energie:** Ein Regler skaliert Dichte und Hitze aller Rollen zugleich. Bei 50 % gelten die Rollenprofile wie eingestellt.
+
+Jede Reihe lässt sich **BEHALTEN**: Sie bleibt unverändert, zählt aber trotzdem mit. Ein behaltener Drumgroove bestimmt also, wohin der neue Bass ausweicht. Die Vorschau zeigt alle acht Reihen und folgt jeder Änderung sofort. **VARIANTE** erhöht den Seed. **ALS NEUE SZENE ÜBERNEHMEN** legt je Kette ein neues Pattern an und fasst sie zu einer neuen Szene zusammen. Bestehende Szenen bleiben unangetastet, und UNDO nimmt die neue Szene zurück. Energie und Akkordfolge werden im Projekt gespeichert; ältere Projekte starten mit 50 % und Pendel. Klaus dirigiert jetzt die ganze Band, verzichtet aber weiterhin auf den Taktstock.
 
 ## Performance Capture
 
@@ -523,7 +533,7 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 | **v0.10** ✅ | Klaus bekommt ein eigenes Uhrwerk | Transport, Songwiedergabe, Szenen-Timeline und Take-Playback aus `app.rs` in ein eigenständiges, testbares Modul lösen; eigener Sequencer-Thread mit Lookahead-Scheduler, der Noten und Clock-Pulse zu ihren exakten Zeitpunkten plant; Oberfläche sendet nur noch Befehle und liest einen Zustands-Snapshot; Headless-Timingtests und Praxistest mit virtuellem MIDI-Port und echter Hardware |
 | **v0.11** ✅ | Klaus würfelt mit Bedingungen | Bedingte Trigger als A:B-Zyklen (z. B. 1:2, 3:4) in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
 | **v0.12** ✅ | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
-| **v0.13** | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
+| **v0.13** ✅ | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
 | **v1.0** | Klaus geht auf Tour | Installer und Codesignierung; Projektbrowser; Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
 | danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
 
@@ -542,7 +552,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Piano-Roll | geteilt/groß/Vollbild, Bereichsauswahl, Kopieren/Einfügen, Transponieren ✅ | Kopieren zwischen Reihen per Drag | Ausdruckswerkzeuge |
 | Probability/Ratchets/Bedingungen | A:B-Trigger ✅ | weitere Bedingungen (FILL, 1ST) | Modulation |
 | Live-Arpeggiator | zeitgenau, Werks- und eigene Presets ✅ | Presets per MIDI Program Change abrufen | komplexere Arp-Transformationen |
-| Kreativer Generator | Reihe ✅ | ganze Szene | szenenübergreifende Dramaturgie |
+| Kreativer Generator | Reihe und ganze Szene mit abgestimmten Rollen ✅ | mehrtaktige Akkordfolgen | szenenübergreifende Dramaturgie |
 | Kettenpatterns | ✅ | Szenenverwaltung ausbauen | Song-/Kompositionsmodus |
 | Szenen | Duplizieren/Löschen/Timeline ✅ | komfortablere Abschnittsauswahl | szenenübergreifende Dramaturgie |
 | Live-Skips | ✅ | grafische Automation | Modulationsspuren |

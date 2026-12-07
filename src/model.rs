@@ -195,12 +195,49 @@ impl Default for LaneGeneratorConfig {
     }
 }
 
+/// Akkordfolge des Szenengenerators über einen 16er-Takt, als Stufen der
+/// gewählten Skala (0 = Tonika).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ChordProgression {
+    /// Eine Stufe, der ganze Takt bleibt auf der Tonika.
+    Drone,
+    /// Tonika und vierte Stufe im Wechsel, je ein halber Takt.
+    #[default]
+    Pendulum,
+    /// I – VI – IV – V, je ein Viertel des Takts.
+    Cadence,
+    /// I – II – III – V, aufsteigend.
+    Ascent,
+}
+
+impl ChordProgression {
+    pub const ALL: [Self; 4] = [Self::Drone, Self::Pendulum, Self::Cadence, Self::Ascent];
+
+    pub fn degrees(self) -> &'static [usize] {
+        match self {
+            Self::Drone => &[0],
+            Self::Pendulum => &[0, 3],
+            Self::Cadence => &[0, 5, 3, 4],
+            Self::Ascent => &[0, 1, 2, 4],
+        }
+    }
+}
+
+fn default_scene_energy() -> u8 {
+    50
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GenerationPlan {
     pub root: u8,
     pub scale: MusicalScale,
     pub seed: u64,
     pub lane_configs: Vec<LaneGeneratorConfig>,
+    /// Energie des Szenengenerators: skaliert Dichte und Hitze aller Rollen.
+    #[serde(default = "default_scene_energy")]
+    pub scene_energy: u8,
+    #[serde(default)]
+    pub progression: ChordProgression,
 }
 
 impl Default for GenerationPlan {
@@ -210,6 +247,8 @@ impl Default for GenerationPlan {
             scale: MusicalScale::Dorian,
             seed: 58,
             lane_configs: Vec::new(),
+            scene_energy: default_scene_energy(),
+            progression: ChordProgression::default(),
         }
     }
 }
