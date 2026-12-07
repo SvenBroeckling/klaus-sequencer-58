@@ -4,9 +4,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, Stroke, TextureHandle};
 
-use crate::engine::{
-    PreviewEngine, StepTrigger, division_seconds, next_timed_index, probability_hits,
-};
+use crate::engine::{StepTrigger, division_seconds, next_timed_index, probability_hits};
 use crate::generator::{GenerationMode, generate_lane};
 use crate::midi::{
     MidiEvent, MidiInputEvent, MidiInputMessage, MidiInputService, MidiService, MidiStatus,
@@ -21,6 +19,7 @@ use crate::model::{
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
 use crate::theme;
+use crate::transport::{Transport, TransportOutput};
 
 const PIANO_ROLL_MIN_HEIGHT: f32 = 150.0;
 const PIANO_ROLL_DEFAULT_HEIGHT: f32 = 320.0;
@@ -60,11 +59,10 @@ enum GeneratorAction {
 
 pub struct KlausApp {
     pub project: Project,
-    engine: PreviewEngine,
+    transport: Transport,
     mode: WorkMode,
     selected_lane: usize,
     selected_step: usize,
-    live_skips: BTreeSet<(usize, usize)>,
     global_live_skip: bool,
     about_open: bool,
     last_frame: Instant,
@@ -93,16 +91,8 @@ pub struct KlausApp {
     arp_random_state: u64,
     arp_running: bool,
     arp_status: String,
-    queued_scene: Option<usize>,
-    scene_status: String,
     scene_timeline_open: bool,
     selected_scene_timeline_entry: Option<usize>,
-    scene_timeline_playback_active: bool,
-    scene_timeline_entry_index: usize,
-    scene_timeline_status: String,
-    transport_pulses: u64,
-    clock_accumulator: f64,
-    external_clock_pulses: u64,
     last_external_clock: Option<Instant>,
     clock_status: String,
     project_path: Option<PathBuf>,
@@ -114,21 +104,13 @@ pub struct KlausApp {
     generator_status: String,
     sound_status: String,
     performance_window_open: bool,
-    performance_capture_active: bool,
-    performance_playback_active: bool,
-    performance_playback_cursor: usize,
-    performance_loop_pass: u8,
     selected_performance_event: Option<usize>,
-    performance_status: String,
     composer_open: bool,
     composer_fullscreen: bool,
     piano_roll_window_open: bool,
     piano_roll_fullscreen: bool,
     piano_roll_restore_rect: Option<egui::Rect>,
     selected_song_clip: Option<usize>,
-    song_playback_active: bool,
-    song_clip_index: usize,
-    song_transpose: i8,
 }
 
 impl KlausApp {
@@ -277,11 +259,10 @@ impl KlausApp {
 
         Self {
             project,
-            engine: PreviewEngine::default(),
+            transport: Transport::default(),
             mode: WorkMode::Edit,
             selected_lane,
             selected_step: 0,
-            live_skips: BTreeSet::new(),
             global_live_skip: false,
             about_open: !promo_capture && !timeline_capture && !composer_capture,
             last_frame: Instant::now(),
@@ -310,16 +291,8 @@ impl KlausApp {
             arp_random_state: 58,
             arp_running: false,
             arp_status: "ARP BEREIT".to_owned(),
-            queued_scene: None,
-            scene_status: "SCENE 01 AKTIV".to_owned(),
             scene_timeline_open: false,
             selected_scene_timeline_entry: None,
-            scene_timeline_playback_active: false,
-            scene_timeline_entry_index: 0,
-            scene_timeline_status: "SZENEN-TIMELINE BEREIT".to_owned(),
-            transport_pulses: 0,
-            clock_accumulator: 0.0,
-            external_clock_pulses: 0,
             last_external_clock: None,
             clock_status: "CLOCK INTERN".to_owned(),
             project_path: None,
@@ -335,21 +308,13 @@ impl KlausApp {
             },
             sound_status: "SOUND-ZIEL BEREIT".to_owned(),
             performance_window_open: timeline_capture,
-            performance_capture_active: false,
-            performance_playback_active: false,
-            performance_playback_cursor: 0,
-            performance_loop_pass: 1,
             selected_performance_event: None,
-            performance_status: "PERFORMANCE-TAKE BEREIT".to_owned(),
             composer_open: composer_capture,
             composer_fullscreen: false,
             piano_roll_window_open: false,
             piano_roll_fullscreen: false,
             piano_roll_restore_rect: None,
             selected_song_clip: composer_capture.then_some(1),
-            song_playback_active: false,
-            song_clip_index: 0,
-            song_transpose: 0,
         }
     }
 
@@ -377,12 +342,16 @@ impl KlausApp {
 
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         ui.add_space(18.0);
-                        let play_label = if self.engine.playing { "II" } else { "PLAY" };
+                        let play_label = if self.transport.engine.playing {
+                            "II"
+                        } else {
+                            "PLAY"
+                        };
                         if ui
                             .add_sized(
                                 [48.0, 48.0],
                                 egui::Button::new(RichText::new(play_label).size(18.0)).fill(
-                                    if self.engine.playing {
+                                    if self.transport.engine.playing {
                                         theme::CYAN
                                     } else {
                                         theme::PANEL_RAISED
@@ -418,14 +387,14 @@ impl KlausApp {
                                 .color(theme::CYAN)
                                 .size(10.0),
                         );
-                        if self.performance_capture_active {
+                        if self.transport.performance_capture_active {
                             ui.label(
                                 RichText::new("REC")
                                     .color(theme::DANGER)
                                     .strong()
                                     .size(11.0),
                             );
-                        } else if self.performance_playback_active {
+                        } else if self.transport.performance_playback_active {
                             ui.label(
                                 RichText::new("TAKE PLAY")
                                     .color(theme::ACID)
@@ -529,7 +498,7 @@ impl KlausApp {
                     if ui
                         .add(
                             egui::Button::new(RichText::new("CAPTURE").color(
-                                if self.performance_capture_active {
+                                if self.transport.performance_capture_active {
                                     theme::DANGER
                                 } else {
                                     theme::CYAN
@@ -975,7 +944,7 @@ impl KlausApp {
                     }
                     if ui
                         .add_enabled(
-                            self.scene_timeline_playback_active,
+                            self.transport.scene_timeline_playback_active,
                             egui::Button::new("STOPP"),
                         )
                         .clicked()
@@ -1002,8 +971,8 @@ impl KlausApp {
                                     .iter()
                                     .find(|scene| scene.id == entry.scene_id)
                                     .map_or("UNBEKANNTE SZENE", |scene| scene.name.as_str());
-                                let playing = self.scene_timeline_playback_active
-                                    && self.scene_timeline_entry_index == index;
+                                let playing = self.transport.scene_timeline_playback_active
+                                    && self.transport.scene_timeline_entry_index == index;
                                 let label = format!(
                                     "{:02} · {}\n{} TAKTE{}",
                                     index + 1,
@@ -1065,7 +1034,7 @@ impl KlausApp {
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(
-                        RichText::new(&self.scene_timeline_status)
+                        RichText::new(&self.transport.scene_timeline_status)
                             .color(theme::MUTED)
                             .size(9.0),
                     );
@@ -1078,9 +1047,12 @@ impl KlausApp {
             match self.project.add_scene_timeline_entry(scene_id) {
                 Ok(index) => {
                     self.selected_scene_timeline_entry = Some(index);
-                    self.scene_timeline_status = "SZENE ZUR TIMELINE HINZUGEFÜGT".to_owned();
+                    self.transport.scene_timeline_status =
+                        "SZENE ZUR TIMELINE HINZUGEFÜGT".to_owned();
                 }
-                Err(error) => self.scene_timeline_status = format!("TIMELINE-FEHLER · {error}"),
+                Err(error) => {
+                    self.transport.scene_timeline_status = format!("TIMELINE-FEHLER · {error}")
+                }
             }
         }
         if let Some(index) = self.selected_scene_timeline_entry {
@@ -1095,7 +1067,9 @@ impl KlausApp {
             } else if duplicate {
                 match self.project.duplicate_scene_timeline_entry(index) {
                     Ok(copy) => self.selected_scene_timeline_entry = Some(copy),
-                    Err(error) => self.scene_timeline_status = format!("TIMELINE-FEHLER · {error}"),
+                    Err(error) => {
+                        self.transport.scene_timeline_status = format!("TIMELINE-FEHLER · {error}")
+                    }
                 }
                 timeline_changed = true;
             } else if remove && index < self.project.scene_timeline.len() {
@@ -1105,16 +1079,17 @@ impl KlausApp {
                 timeline_changed = true;
             }
         }
-        if timeline_changed && self.scene_timeline_playback_active {
+        if timeline_changed && self.transport.scene_timeline_playback_active {
             self.stop_transport();
-            self.scene_timeline_status = "TIMELINE GEÄNDERT · WIEDERGABE GESTOPPT".to_owned();
+            self.transport.scene_timeline_status =
+                "TIMELINE GEÄNDERT · WIEDERGABE GESTOPPT".to_owned();
         }
         if play {
             self.start_scene_timeline_playback();
         }
         if stop {
             self.stop_transport();
-            self.scene_timeline_status = "SZENEN-TIMELINE GESTOPPT".to_owned();
+            self.transport.scene_timeline_status = "SZENEN-TIMELINE GESTOPPT".to_owned();
         }
     }
 
@@ -1171,7 +1146,7 @@ impl KlausApp {
                         play_song = true;
                     }
                     if ui
-                        .add_enabled(self.song_playback_active, egui::Button::new("STOPP"))
+                        .add_enabled(self.transport.song_playback_active, egui::Button::new("STOPP"))
                         .clicked()
                     {
                         stop_song = true;
@@ -1400,10 +1375,10 @@ impl KlausApp {
         }
         let mut open = self.performance_window_open;
         let events = self.project.performance_timeline.clone();
-        let status = self.performance_status.clone();
-        let capture_active = self.performance_capture_active;
-        let playback_active = self.performance_playback_active;
-        let current_pulse = self.transport_pulses;
+        let status = self.transport.performance_status.clone();
+        let capture_active = self.transport.performance_capture_active;
+        let playback_active = self.transport.performance_playback_active;
+        let current_pulse = self.transport.pulses;
         let last_pulse = events.last().map_or(0, |event| event.pulse);
         let takes: Vec<(usize, String)> = self
             .project
@@ -1773,26 +1748,26 @@ impl KlausApp {
         if !capture_active && !playback_active {
             if let Some(index) = select_take {
                 if self.project.select_performance_take(index) {
-                    self.transport_pulses = 0;
-                    self.performance_playback_cursor = 0;
+                    self.transport.pulses = 0;
+                    self.transport.performance_playback_cursor = 0;
                     self.selected_performance_event = None;
-                    self.performance_status =
+                    self.transport.performance_status =
                         format!("{} GELADEN", self.project.performance_takes[index].name);
                 }
             } else if add_take {
                 self.project.add_performance_take(false);
-                self.transport_pulses = 0;
+                self.transport.pulses = 0;
                 self.selected_performance_event = None;
-                self.performance_status = "NEUER TAKE BEREIT".to_owned();
+                self.transport.performance_status = "NEUER TAKE BEREIT".to_owned();
             } else if duplicate_take {
                 self.project.add_performance_take(true);
-                self.transport_pulses = 0;
+                self.transport.pulses = 0;
                 self.selected_performance_event = None;
-                self.performance_status = "TAKE DUPLIZIERT".to_owned();
+                self.transport.performance_status = "TAKE DUPLIZIERT".to_owned();
             } else if remove_take && self.project.remove_active_performance_take() {
-                self.transport_pulses = 0;
+                self.transport.pulses = 0;
                 self.selected_performance_event = None;
-                self.performance_status = "TAKE GELÖSCHT".to_owned();
+                self.transport.performance_status = "TAKE GELÖSCHT".to_owned();
             }
         }
         if !take_management_action
@@ -1822,20 +1797,20 @@ impl KlausApp {
                 .performance_timeline
                 .sort_by_key(|event| event.pulse);
             self.project.sync_active_performance_take();
-            self.performance_status = format!("EREIGNIS VERSCHOBEN · PULS {pulse}");
+            self.transport.performance_status = format!("EREIGNIS VERSCHOBEN · PULS {pulse}");
         }
         if toggle_capture {
-            if self.performance_capture_active {
-                self.performance_capture_active = false;
-                self.performance_status = format!(
+            if self.transport.performance_capture_active {
+                self.transport.performance_capture_active = false;
+                self.transport.performance_status = format!(
                     "AUFNAHME BEENDET · {} EVENTS",
                     self.project.performance_timeline.len()
                 );
             } else {
-                if self.performance_playback_active {
+                if self.transport.performance_playback_active {
                     self.stop_performance_playback();
                 }
-                if !self.engine.playing
+                if !self.transport.engine.playing
                     && let Some(last_event) = self.project.performance_timeline.last()
                 {
                     let continuation_pulse = last_event.pulse;
@@ -1843,14 +1818,14 @@ impl KlausApp {
                         self.project.performance_timeline.pop();
                         self.project.sync_active_performance_take();
                     }
-                    self.transport_pulses = continuation_pulse;
-                    self.clock_accumulator = 0.0;
+                    self.transport.pulses = continuation_pulse;
+                    self.transport.clock_accumulator = 0.0;
                 }
-                self.performance_capture_active = true;
+                self.transport.performance_capture_active = true;
                 self.mode = WorkMode::Perform;
-                self.performance_status = format!(
+                self.transport.performance_status = format!(
                     "AUFNAHME BEREIT · TRANSPORT STARTEN · PULS {}",
-                    self.transport_pulses
+                    self.transport.pulses
                 );
             }
         }
@@ -1863,16 +1838,16 @@ impl KlausApp {
         if clear_timeline {
             self.project.performance_timeline.clear();
             self.project.sync_active_performance_take();
-            self.performance_playback_cursor = 0;
-            self.performance_status = "TIMELINE GELEERT".to_owned();
+            self.transport.performance_playback_cursor = 0;
+            self.transport.performance_status = "TIMELINE GELEERT".to_owned();
         }
         if let Some(index) = remove_event
             && index < self.project.performance_timeline.len()
         {
             self.project.performance_timeline.remove(index);
             self.project.sync_active_performance_take();
-            self.performance_playback_cursor = 0;
-            self.performance_status = "EREIGNIS ENTFERNT".to_owned();
+            self.transport.performance_playback_cursor = 0;
+            self.transport.performance_status = "EREIGNIS ENTFERNT".to_owned();
         }
     }
 
@@ -1908,7 +1883,7 @@ impl KlausApp {
                     if ui.button("+ SCENE").clicked() {
                         let name = format!("SCENE {:02}", self.project.scenes.len() + 1);
                         let index = self.project.add_scene(name.clone());
-                        self.scene_status = format!("{name} ANGELEGT");
+                        self.transport.scene_status = format!("{name} ANGELEGT");
                         self.project.active_scene = Some(index);
                     }
                     if ui.button("TIMELINE").clicked() {
@@ -1924,9 +1899,9 @@ impl KlausApp {
                         && let Some(index) = self.project.active_scene
                     {
                         if let Err(error) = self.project.capture_scene(index) {
-                            self.scene_status = format!("SZENENFEHLER · {error}");
+                            self.transport.scene_status = format!("SZENENFEHLER · {error}");
                         } else {
-                            self.scene_status = "SZENE AKTUALISIERT".to_owned();
+                            self.transport.scene_status = "SZENE AKTUALISIERT".to_owned();
                         }
                     }
                     if ui
@@ -1940,16 +1915,16 @@ impl KlausApp {
                     {
                         match self.project.duplicate_scene(index) {
                             Ok(duplicate) => {
-                                if let Some(queued) = self.queued_scene
+                                if let Some(queued) = self.transport.queued_scene
                                     && queued > index
                                 {
-                                    self.queued_scene = Some(queued + 1);
+                                    self.transport.queued_scene = Some(queued + 1);
                                 }
                                 let name = &self.project.scenes[duplicate].name;
-                                self.scene_status = format!("{name} ANGELEGT");
+                                self.transport.scene_status = format!("{name} ANGELEGT");
                             }
                             Err(error) => {
-                                self.scene_status = format!("SZENENFEHLER · {error}");
+                                self.transport.scene_status = format!("SZENENFEHLER · {error}");
                             }
                         }
                     }
@@ -1968,16 +1943,17 @@ impl KlausApp {
                     {
                         match self.project.remove_scene(index) {
                             Ok(active) => {
-                                self.queued_scene = match self.queued_scene {
+                                self.transport.queued_scene = match self.transport.queued_scene {
                                     Some(queued) if queued == index => None,
                                     Some(queued) if queued > index => Some(queued - 1),
                                     queued => queued,
                                 };
                                 let name = &self.project.scenes[active].name;
-                                self.scene_status = format!("SZENE GELÖSCHT · {name} AKTIV");
+                                self.transport.scene_status =
+                                    format!("SZENE GELÖSCHT · {name} AKTIV");
                             }
                             Err(error) => {
-                                self.scene_status = format!("NICHT GELÖSCHT · {error}");
+                                self.transport.scene_status = format!("NICHT GELÖSCHT · {error}");
                             }
                         }
                     }
@@ -2003,7 +1979,7 @@ impl KlausApp {
                             ui.horizontal(|ui| {
                                 for (index, name) in scenes {
                                     let active = self.project.active_scene == Some(index);
-                                    let queued = self.queued_scene == Some(index);
+                                    let queued = self.transport.queued_scene == Some(index);
                                     let label = if queued {
                                         format!("{name} · NEXT")
                                     } else if active {
@@ -2028,7 +2004,7 @@ impl KlausApp {
                         });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(
-                            RichText::new(&self.scene_status)
+                            RichText::new(&self.transport.scene_status)
                                 .color(theme::MUTED)
                                 .size(9.0),
                         );
@@ -2238,7 +2214,7 @@ impl KlausApp {
         self.redo_stack.push(self.project.clone());
         self.project = previous;
         self.history_project = self.project.clone();
-        self.queued_scene = None;
+        self.transport.queued_scene = None;
         self.save_status = "RÜCKGÄNGIG".to_owned();
     }
 
@@ -2250,7 +2226,7 @@ impl KlausApp {
         self.undo_stack.push(self.project.clone());
         self.project = next;
         self.history_project = self.project.clone();
-        self.queued_scene = None;
+        self.transport.queued_scene = None;
         self.save_status = "WIEDERHOLEN".to_owned();
     }
 
@@ -2296,20 +2272,20 @@ impl KlausApp {
         };
         match load_project(&path) {
             Ok(project) => {
-                self.engine.stop();
+                self.transport.engine.stop();
                 self.midi.panic();
                 self.project = project;
                 self.project_path = Some(path);
                 self.selected_lane = self.selected_lane.min(self.project.lanes.len() - 1);
                 self.selected_step = self.selected_step.min(STEPS_PER_LANE - 1);
-                self.queued_scene = None;
-                self.scene_timeline_playback_active = false;
+                self.transport.queued_scene = None;
+                self.transport.scene_timeline_playback_active = false;
                 self.selected_scene_timeline_entry = None;
-                self.performance_capture_active = false;
-                self.performance_playback_active = false;
-                self.performance_playback_cursor = 0;
-                self.transport_pulses = 0;
-                self.clock_accumulator = 0.0;
+                self.transport.performance_capture_active = false;
+                self.transport.performance_playback_active = false;
+                self.transport.performance_playback_cursor = 0;
+                self.transport.pulses = 0;
+                self.transport.clock_accumulator = 0.0;
                 self.undo_stack.clear();
                 self.redo_stack.clear();
                 self.history_project = self.project.clone();
@@ -2320,510 +2296,74 @@ impl KlausApp {
         }
     }
 
+    /// Leitet die gesammelten Transportausgaben an den MIDI-Dienst weiter.
+    fn flush_transport(&mut self) {
+        for output in self.transport.take_outputs() {
+            match output {
+                TransportOutput::Panic => self.midi.panic(),
+                TransportOutput::Realtime(status) => {
+                    self.midi.schedule_realtime(Instant::now(), status);
+                }
+            }
+        }
+    }
+
     fn record_performance_action(&mut self, action: PerformanceAction) {
-        if !self.performance_capture_active || self.performance_playback_active {
-            return;
-        }
-        let event = PerformanceEvent {
-            pulse: self.transport_pulses,
-            action,
-        };
-        if self
-            .project
-            .performance_timeline
-            .last()
-            .is_some_and(|last| *last == event)
-        {
-            return;
-        }
-        self.project.performance_timeline.push(event);
-        self.project
-            .performance_timeline
-            .sort_by_key(|event| event.pulse);
-        self.project.sync_active_performance_take();
-        self.performance_status = format!(
-            "AUFNAHME · {} EVENTS · PULS {}",
-            self.project.performance_timeline.len(),
-            self.transport_pulses
-        );
+        self.transport
+            .record_performance_action(&mut self.project, action);
     }
 
     fn set_live_skip(&mut self, lane: usize, step: usize, enabled: bool) {
-        let changed = if enabled {
-            self.live_skips.insert((lane, step))
-        } else {
-            self.live_skips.remove(&(lane, step))
-        };
-        if changed {
-            self.record_performance_action(PerformanceAction::LiveSkip {
-                lane,
-                step,
-                enabled,
-            });
-        }
+        self.transport
+            .set_live_skip(&mut self.project, lane, step, enabled);
     }
 
     fn clear_live_skips_recorded(&mut self) {
-        let skips: Vec<(usize, usize)> = self.live_skips.iter().copied().collect();
-        for (lane, step) in skips {
-            self.set_live_skip(lane, step, false);
-        }
+        self.transport.clear_live_skips_recorded(&mut self.project);
     }
 
     fn start_performance_playback(&mut self) {
-        if self.project.performance_timeline.is_empty() {
-            self.performance_status = "KEIN TAKE ZUM ABSPIELEN".to_owned();
-            return;
-        }
-        self.performance_capture_active = false;
-        self.performance_playback_active = false;
-        self.engine.stop();
-        self.midi.panic();
-        self.live_skips.clear();
-        self.queued_scene = None;
-        self.transport_pulses = 0;
-        self.clock_accumulator = 0.0;
-        self.external_clock_pulses = 0;
-        self.performance_playback_cursor = 0;
-        self.performance_loop_pass = 1;
-        self.performance_playback_active = true;
-        self.apply_performance_events_through(0);
-        if self.performance_playback_active {
-            self.toggle_transport();
-            self.performance_status = "TAKE LÄUFT · PULS 0".to_owned();
-        }
-    }
-
-    fn apply_song_action(&mut self, action: PerformanceAction) {
-        match action {
-            PerformanceAction::SceneLaunch { scene_id } => {
-                if let Some(index) = self
-                    .project
-                    .scenes
-                    .iter()
-                    .position(|scene| scene.id == scene_id)
-                {
-                    self.apply_scene_now(index);
-                }
-            }
-            PerformanceAction::PatternChange {
-                chain_id,
-                pattern_id,
-            } => {
-                let chain = self
-                    .project
-                    .chains
-                    .iter()
-                    .position(|item| item.id == chain_id);
-                let pattern = self
-                    .project
-                    .patterns
-                    .iter()
-                    .position(|item| item.id == pattern_id);
-                if let (Some(chain), Some(pattern)) = (chain, pattern) {
-                    let _ = self.project.apply_chain_pattern(chain, pattern);
-                }
-            }
-            PerformanceAction::LiveSkip {
-                lane,
-                step,
-                enabled,
-            } => {
-                if enabled {
-                    self.live_skips.insert((lane, step));
-                } else {
-                    self.live_skips.remove(&(lane, step));
-                }
-            }
-            PerformanceAction::TransportStart | PerformanceAction::TransportStop => {}
-        }
-    }
-
-    fn apply_song_clip(&mut self, index: usize) {
-        let Some(clip) = self.project.song_clips.get(index).cloned() else {
-            return;
-        };
-        self.midi.panic();
-        if clip.transition == ClipTransition::Restart {
-            self.engine.stop();
-            self.engine.start();
-        }
-        self.song_transpose = clip.transpose;
-        self.live_skips.clear();
-        match clip.source {
-            SongClipSource::Scene { scene_id } => {
-                self.apply_song_action(PerformanceAction::SceneLaunch { scene_id });
-            }
-            SongClipSource::Take { take_id } => {
-                let actions: Vec<_> = self
-                    .project
-                    .performance_takes
-                    .iter()
-                    .find(|take| take.id == take_id)
-                    .map(|take| {
-                        take.expanded_actions(clip.total_pulses())
-                            .into_iter()
-                            .filter(|(pulse, _)| *pulse == 0)
-                            .map(|(_, action)| action)
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                for action in actions {
-                    self.apply_song_action(action);
-                }
-            }
-        }
+        self.transport.start_performance_playback(&mut self.project);
+        self.flush_transport();
     }
 
     fn start_song_playback(&mut self) {
-        if self.project.song_clips.is_empty() {
-            return;
-        }
-        self.stop_transport();
-        self.transport_pulses = 0;
-        self.song_playback_active = true;
-        self.song_clip_index = 0;
-        self.apply_song_clip(0);
-        self.engine.start();
-    }
-
-    fn apply_scene_timeline_entry(&mut self, entry_index: usize) {
-        let Some(entry) = self.project.scene_timeline.get(entry_index).cloned() else {
-            return;
-        };
-        let Some(scene_index) = self
-            .project
-            .scenes
-            .iter()
-            .position(|scene| scene.id == entry.scene_id)
-        else {
-            self.scene_timeline_status = "TIMELINE-FEHLER · SZENE FEHLT".to_owned();
-            return;
-        };
-        self.apply_scene_now(scene_index);
-        let name = self.project.scenes[scene_index].name.clone();
-        self.scene_timeline_status = format!(
-            "ABSCHNITT {:02} · {name} · {} TAKTE",
-            entry_index + 1,
-            entry.bars
-        );
+        self.transport.start_song_playback(&mut self.project);
+        self.flush_transport();
     }
 
     fn start_scene_timeline_playback(&mut self) {
-        if self.project.scene_timeline.is_empty() {
-            self.scene_timeline_status = "KEINE SZENEN IN DER TIMELINE".to_owned();
-            return;
-        }
-        self.stop_transport();
-        self.transport_pulses = 0;
-        self.scene_timeline_playback_active = true;
-        self.scene_timeline_entry_index = 0;
-        self.apply_scene_timeline_entry(0);
-        self.engine.start();
-    }
-
-    fn update_scene_timeline_playback(&mut self, current: u64) {
-        if !self.scene_timeline_playback_active {
-            return;
-        }
-        if current >= self.project.scene_timeline_length_pulses() {
-            self.scene_timeline_status = "SZENEN-TIMELINE ABGESCHLOSSEN".to_owned();
-            self.stop_transport();
-            return;
-        }
-        let mut start = 0;
-        let mut found = 0;
-        for (index, entry) in self.project.scene_timeline.iter().enumerate() {
-            if current < start + entry.total_pulses() {
-                found = index;
-                break;
-            }
-            start += entry.total_pulses();
-        }
-        if found != self.scene_timeline_entry_index {
-            self.scene_timeline_entry_index = found;
-            self.apply_scene_timeline_entry(found);
-        }
-    }
-
-    fn update_song_playback(&mut self, previous: u64, current: u64) {
-        if !self.song_playback_active {
-            return;
-        }
-        let total = self.project.song_length_pulses();
-        if current >= total {
-            self.song_playback_active = false;
-            self.stop_transport();
-            return;
-        }
-        let mut start = 0;
-        let mut found = 0;
-        for (index, clip) in self.project.song_clips.iter().enumerate() {
-            if current < start + clip.total_pulses() {
-                found = index;
-                break;
-            }
-            start += clip.total_pulses();
-        }
-        if found != self.song_clip_index {
-            self.song_clip_index = found;
-            self.apply_song_clip(found);
-        }
-        let Some(clip) = self.project.song_clips.get(found).cloned() else {
-            return;
-        };
-        if let SongClipSource::Take { take_id } = clip.source {
-            let actions = self
-                .project
-                .performance_takes
-                .iter()
-                .find(|take| take.id == take_id)
-                .map(|take| take.expanded_actions(clip.total_pulses()))
-                .unwrap_or_default();
-            let previous_local = previous.saturating_sub(start);
-            let current_local = current.saturating_sub(start);
-            for action in actions
-                .into_iter()
-                .filter(|(pulse, _)| *pulse > previous_local && *pulse <= current_local)
-                .map(|(_, action)| action)
-            {
-                self.apply_song_action(action);
-            }
-        }
+        self.transport
+            .start_scene_timeline_playback(&mut self.project);
+        self.flush_transport();
     }
 
     fn stop_performance_playback(&mut self) {
-        self.performance_playback_active = false;
-        self.performance_playback_cursor = 0;
-        self.performance_loop_pass = 1;
-        self.engine.stop();
-        self.midi.panic();
-        self.transport_pulses = 0;
-        self.clock_accumulator = 0.0;
-        self.external_clock_pulses = 0;
-        self.performance_status = "TAKE GESTOPPT".to_owned();
-    }
-
-    fn apply_performance_events_through(&mut self, current_pulse: u64) {
-        if !self.performance_playback_active {
-            return;
-        }
-        let loop_block = self.project.active_performance_loop().cloned();
-        let can_repeat = loop_block
-            .as_ref()
-            .is_some_and(|block| self.performance_loop_pass < block.passes);
-        let mut stop_at_end = false;
-        while let Some(event) = self
-            .project
-            .performance_timeline
-            .get(self.performance_playback_cursor)
-            .cloned()
-        {
-            if event.pulse > current_pulse {
-                break;
-            }
-            self.performance_playback_cursor += 1;
-            match event.action {
-                PerformanceAction::SceneLaunch { scene_id } => {
-                    if let Some(scene_index) = self
-                        .project
-                        .scenes
-                        .iter()
-                        .position(|scene| scene.id == scene_id)
-                    {
-                        self.apply_scene_now(scene_index);
-                    }
-                }
-                PerformanceAction::PatternChange {
-                    chain_id,
-                    pattern_id,
-                } => {
-                    let chain_index = self
-                        .project
-                        .chains
-                        .iter()
-                        .position(|chain| chain.id == chain_id);
-                    let pattern_index = self
-                        .project
-                        .patterns
-                        .iter()
-                        .position(|pattern| pattern.id == pattern_id);
-                    if let (Some(chain_index), Some(pattern_index)) = (chain_index, pattern_index) {
-                        let _ = self.project.apply_chain_pattern(chain_index, pattern_index);
-                    }
-                }
-                PerformanceAction::LiveSkip {
-                    lane,
-                    step,
-                    enabled,
-                } => {
-                    if enabled {
-                        self.live_skips.insert((lane, step));
-                    } else {
-                        self.live_skips.remove(&(lane, step));
-                    }
-                }
-                PerformanceAction::TransportStart => {}
-                PerformanceAction::TransportStop => {
-                    stop_at_end = !can_repeat
-                        || loop_block
-                            .as_ref()
-                            .is_none_or(|block| event.pulse < block.end_pulse);
-                }
-            }
-        }
-        if let Some(block) = loop_block
-            && current_pulse >= block.end_pulse
-            && self.performance_loop_pass < block.passes
-        {
-            self.performance_loop_pass += 1;
-            self.engine.stop();
-            self.midi.panic();
-            self.engine.start();
-            self.live_skips.clear();
-            self.transport_pulses = block.start_pulse;
-            self.performance_playback_cursor = 0;
-            self.apply_performance_events_through(block.start_pulse);
-            self.performance_status = format!(
-                "TAKE-SCHLEIFE · DURCHLAUF {} / {}",
-                self.performance_loop_pass, block.passes
-            );
-            return;
-        }
-        if stop_at_end {
-            self.performance_playback_active = false;
-            self.engine.stop();
-            self.midi.panic();
-            self.performance_status = format!("TAKE BEENDET · PULS {current_pulse}");
-        } else {
-            self.performance_status = format!("TAKE LÄUFT · PULS {current_pulse}");
-        }
+        self.transport.stop_performance_playback();
+        self.flush_transport();
     }
 
     fn request_scene(&mut self, scene_index: usize) {
-        if !self.engine.playing
-            || self.project.scene_launch_quantization == SceneLaunchQuantization::Immediate
-        {
-            self.apply_scene_now(scene_index);
-        } else {
-            self.queued_scene = Some(scene_index);
-            let name = self
-                .project
-                .scenes
-                .get(scene_index)
-                .map_or("SZENE", |scene| scene.name.as_str());
-            self.scene_status = format!("{name} VORGEMERKT");
-        }
-    }
-
-    fn apply_scene_now(&mut self, scene_index: usize) {
-        match self.project.apply_scene(scene_index) {
-            Ok(()) => {
-                self.queued_scene = None;
-                if let Some(scene_id) = self.project.scenes.get(scene_index).map(|scene| scene.id) {
-                    self.record_performance_action(PerformanceAction::SceneLaunch { scene_id });
-                }
-                let name = self
-                    .project
-                    .scenes
-                    .get(scene_index)
-                    .map_or("SZENE", |scene| scene.name.as_str());
-                self.scene_status = format!("{name} AKTIV");
-            }
-            Err(error) => self.scene_status = format!("SZENENFEHLER · {error}"),
-        }
-    }
-
-    fn maybe_launch_queued_scene(&mut self, previous_pulse: u64, current_pulse: u64) {
-        let Some(scene_index) = self.queued_scene else {
-            return;
-        };
-        let Some(boundary) = self.project.scene_launch_quantization.pulses() else {
-            self.apply_scene_now(scene_index);
-            return;
-        };
-        if quantization_boundary_crossed(previous_pulse, current_pulse, boundary) {
-            self.apply_scene_now(scene_index);
-        }
+        self.transport.request_scene(&mut self.project, scene_index);
+        self.flush_transport();
     }
 
     fn advance_transport_clock(&mut self, delta_seconds: f64) -> f64 {
-        if !self.engine.playing {
-            self.external_clock_pulses = 0;
-            return 0.0;
-        }
-        match self.project.midi_clock_mode {
-            MidiClockMode::Follower => {
-                let pulses = std::mem::take(&mut self.external_clock_pulses);
-                let previous = self.transport_pulses;
-                self.transport_pulses = self.transport_pulses.wrapping_add(pulses);
-                self.maybe_launch_queued_scene(previous, self.transport_pulses);
-                self.apply_performance_events_through(self.transport_pulses);
-                self.update_song_playback(previous, self.transport_pulses);
-                self.update_scene_timeline_playback(self.transport_pulses);
-                f64::from(pulses as u32) * 60.0 / (f64::from(self.project.bpm) * 24.0)
-            }
-            MidiClockMode::Internal | MidiClockMode::Master => {
-                self.clock_accumulator +=
-                    delta_seconds.max(0.0) * f64::from(self.project.bpm) / 60.0 * 24.0;
-                let pulses = self.clock_accumulator.floor() as u64;
-                self.clock_accumulator -= pulses as f64;
-                let previous = self.transport_pulses;
-                self.transport_pulses = self.transport_pulses.wrapping_add(pulses);
-                if self.project.midi_clock_mode == MidiClockMode::Master {
-                    let now = Instant::now();
-                    for _ in 0..pulses {
-                        self.midi.schedule_realtime(now, 0xF8);
-                    }
-                }
-                self.maybe_launch_queued_scene(previous, self.transport_pulses);
-                self.apply_performance_events_through(self.transport_pulses);
-                self.update_song_playback(previous, self.transport_pulses);
-                self.update_scene_timeline_playback(self.transport_pulses);
-                delta_seconds
-            }
-        }
+        let delta = self
+            .transport
+            .advance_clock(&mut self.project, delta_seconds);
+        self.flush_transport();
+        delta
     }
 
     fn toggle_transport(&mut self) {
-        if self.engine.playing {
-            self.engine.pause();
-            if self.project.midi_clock_mode == MidiClockMode::Master {
-                self.midi.schedule_realtime(Instant::now(), 0xFC);
-            }
-        } else {
-            if self.project.midi_clock_mode == MidiClockMode::Master {
-                self.midi.schedule_realtime(
-                    Instant::now(),
-                    if self.transport_pulses == 0 {
-                        0xFA
-                    } else {
-                        0xFB
-                    },
-                );
-            }
-            self.engine.start();
-            self.record_performance_action(PerformanceAction::TransportStart);
-        }
+        self.transport.toggle_transport(&mut self.project);
+        self.flush_transport();
     }
 
     fn stop_transport(&mut self) {
-        if self.engine.playing || self.performance_capture_active {
-            self.record_performance_action(PerformanceAction::TransportStop);
-        }
-        self.performance_capture_active = false;
-        self.performance_playback_active = false;
-        self.song_playback_active = false;
-        self.scene_timeline_playback_active = false;
-        self.performance_playback_cursor = 0;
-        if self.project.midi_clock_mode == MidiClockMode::Master {
-            self.midi.schedule_realtime(Instant::now(), 0xFC);
-        }
-        self.engine.stop();
-        self.midi.panic();
-        self.transport_pulses = 0;
-        self.clock_accumulator = 0.0;
-        self.external_clock_pulses = 0;
+        self.transport.stop_transport(&mut self.project);
+        self.flush_transport();
     }
 
     fn poll_midi_events(&mut self) {
@@ -2873,27 +2413,28 @@ impl KlausApp {
                     }
                     self.last_external_clock = Some(now);
                     self.clock_status = format!("CLOCK FOLLOWER · {:.1} BPM", self.project.bpm);
-                    if self.engine.playing {
-                        self.external_clock_pulses = self.external_clock_pulses.wrapping_add(1);
+                    if self.transport.engine.playing {
+                        self.transport.external_clock_pulses =
+                            self.transport.external_clock_pulses.wrapping_add(1);
                     }
                     return;
                 }
                 0xFA => {
-                    self.engine.stop();
-                    self.transport_pulses = 0;
-                    self.clock_accumulator = 0.0;
-                    self.external_clock_pulses = 0;
-                    self.engine.start();
+                    self.transport.engine.stop();
+                    self.transport.pulses = 0;
+                    self.transport.clock_accumulator = 0.0;
+                    self.transport.external_clock_pulses = 0;
+                    self.transport.engine.start();
                     self.clock_status = "CLOCK START EMPFANGEN".to_owned();
                     return;
                 }
                 0xFB => {
-                    self.engine.start();
+                    self.transport.engine.start();
                     self.clock_status = "CLOCK CONTINUE EMPFANGEN".to_owned();
                     return;
                 }
                 0xFC => {
-                    self.engine.pause();
+                    self.transport.engine.pause();
                     self.midi.panic();
                     self.clock_status = "CLOCK STOP EMPFANGEN".to_owned();
                     return;
@@ -2998,8 +2539,10 @@ impl KlausApp {
     }
 
     fn record_quantized_note(&mut self, pitch: u8, velocity: u8) {
-        let step_index = if self.engine.playing && self.engine.lane_active[self.selected_lane] {
-            self.engine.lane_positions[self.selected_lane]
+        let step_index = if self.transport.engine.playing
+            && self.transport.engine.lane_active[self.selected_lane]
+        {
+            self.transport.engine.lane_positions[self.selected_lane]
         } else {
             self.selected_step
         };
@@ -3240,7 +2783,11 @@ impl KlausApp {
             if lane.muted || (any_solo && !lane.solo) {
                 continue;
             }
-            if self.live_skips.contains(&(trigger.lane, trigger.step)) {
+            if self
+                .transport
+                .live_skips
+                .contains(&(trigger.lane, trigger.step))
+            {
                 continue;
             }
             let Some(step) = lane.steps.get(trigger.step) else {
@@ -3270,11 +2817,13 @@ impl KlausApp {
                 let offset = slice_seconds * f64::from(ratchet);
                 let note_time = base_time + Duration::from_secs_f64(offset);
                 for note in &step.notes {
-                    let pitch = if self.song_playback_active && lane.kind == LaneKind::Melody {
-                        (i16::from(note.pitch) + i16::from(self.song_transpose)).clamp(0, 127) as u8
-                    } else {
-                        note.pitch
-                    };
+                    let pitch =
+                        if self.transport.song_playback_active && lane.kind == LaneKind::Melody {
+                            (i16::from(note.pitch) + i16::from(self.transport.song_transpose))
+                                .clamp(0, 127) as u8
+                        } else {
+                            note.pitch
+                        };
                     let gate_seconds = (slice_seconds * f64::from(note.gate.clamp(0.05, 1.0)))
                         .clamp(0.001, slice_seconds * 0.98);
                     self.midi
@@ -3683,7 +3232,7 @@ impl KlausApp {
                             self.clear_arp_latch();
                         }
                         if link_with_next {
-                            self.engine.stop();
+                            self.transport.engine.stop();
                             self.midi.panic();
                             self.clear_live_skips_recorded();
                             match self.project.link_lane_with_next(self.selected_lane) {
@@ -3695,7 +3244,7 @@ impl KlausApp {
                             }
                         }
                         if split_chain {
-                            self.engine.stop();
+                            self.transport.engine.stop();
                             self.midi.panic();
                             self.clear_live_skips_recorded();
                             match self.project.split_chain_for_lane(self.selected_lane) {
@@ -4034,11 +3583,14 @@ impl KlausApp {
                                     .clamp(25.0, 46.0);
                                 for step_index in 0..STEPS_PER_LANE {
                                     let step = &self.project.lanes[lane_index].steps[step_index];
-                                    let live_skipped =
-                                        self.live_skips.contains(&(lane_index, step_index));
-                                    let is_current = self.engine.playing
-                                        && self.engine.lane_active[lane_index]
-                                        && self.engine.lane_positions[lane_index] == step_index;
+                                    let live_skipped = self
+                                        .transport
+                                        .live_skips
+                                        .contains(&(lane_index, step_index));
+                                    let is_current = self.transport.engine.playing
+                                        && self.transport.engine.lane_active[lane_index]
+                                        && self.transport.engine.lane_positions[lane_index]
+                                            == step_index;
                                     let selected = lane_index == self.selected_lane
                                         && step_index == self.selected_step;
                                     let label = if live_skipped {
@@ -4093,6 +3645,7 @@ impl KlausApp {
                                             WorkMode::Perform => {
                                                 if self.global_live_skip {
                                                     let should_add = !self
+                                                        .transport
                                                         .live_skips
                                                         .contains(&(lane_index, step_index));
                                                     for target_lane in 0..self.project.lanes.len() {
@@ -4104,6 +3657,7 @@ impl KlausApp {
                                                     }
                                                 } else {
                                                     let enabled = !self
+                                                        .transport
                                                         .live_skips
                                                         .contains(&(lane_index, step_index));
                                                     self.set_live_skip(
@@ -4279,14 +3833,16 @@ impl eframe::App for KlausApp {
         if self.arp_running {
             ctx.request_repaint_after(Duration::from_millis(2));
         }
-        let triggers = self
-            .engine
-            .update(&self.project, &self.live_skips, transport_delta);
+        let triggers = self.transport.engine.update(
+            &self.project,
+            &self.transport.live_skips,
+            transport_delta,
+        );
         if !triggers.is_empty() {
             self.schedule_midi(&triggers);
             ctx.request_repaint();
         }
-        if self.engine.playing {
+        if self.transport.engine.playing {
             ctx.request_repaint();
         }
 
@@ -4484,10 +4040,6 @@ fn scene_quantization_label(quantization: SceneLaunchQuantization) -> &'static s
     }
 }
 
-fn quantization_boundary_crossed(previous: u64, current: u64, boundary: u64) -> bool {
-    boundary > 0 && previous / boundary < current / boundary
-}
-
 fn division_label(division: StepDivision) -> &'static str {
     match division {
         StepDivision::Quarter => "1/4",
@@ -4598,8 +4150,9 @@ fn touch_target(ui: &mut egui::Ui, label: &str) -> egui::Response {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{build_arp_sequence, performance_position_label, quantization_boundary_crossed};
+    use super::{build_arp_sequence, performance_position_label};
     use crate::model::ArpMode;
+    use crate::transport::quantization_boundary_crossed;
 
     #[test]
     fn note_labels_use_ascii_sharps() {
@@ -4863,15 +4416,17 @@ mod tests {
 
         app.start_scene_timeline_playback();
         assert_eq!(app.project.active_scene, Some(0));
-        assert!(app.scene_timeline_playback_active);
+        assert!(app.transport.scene_timeline_playback_active);
 
-        app.update_scene_timeline_playback(96);
+        app.transport
+            .update_scene_timeline_playback(&mut app.project, 96);
         assert_eq!(app.project.active_scene, Some(1));
-        assert_eq!(app.scene_timeline_entry_index, 1);
+        assert_eq!(app.transport.scene_timeline_entry_index, 1);
 
-        app.update_scene_timeline_playback(192);
-        assert!(!app.scene_timeline_playback_active);
-        assert!(!app.engine.playing);
+        app.transport
+            .update_scene_timeline_playback(&mut app.project, 192);
+        assert!(!app.transport.scene_timeline_playback_active);
+        assert!(!app.transport.engine.playing);
 
         drop(app);
         let _ = std::fs::remove_file(autosave);
