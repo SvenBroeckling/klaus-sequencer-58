@@ -172,7 +172,19 @@ Die aktuelle Windows-Version befindet sich unter [Releases](https://github.com/k
 6. **Play** drücken.
 7. Falls das Universum schweigt: MIDI-Port, Kanal und Verkabelung prüfen. Klaus wartet geduldig.
 
-Die Anwendung benötigt keine Installation. Windows kann bei noch nicht signierten Prototypen eine SmartScreen-Warnung anzeigen. Der Quellcode ist vollständig öffentlich und die EXE kann lokal aus diesem Repository reproduziert werden.
+Die Anwendung benötigt keine Installation.
+
+### Unsigniert, aber nachprüfbar
+
+K.L.A.U.S. wird bewusst ohne Codesignierung veröffentlicht. Zertifikate kosten Geld oder machen eine Stiftung zum Herausgeber, und beides passt nicht recht zu einem freien Hobbyinstrument. Windows SmartScreen fragt deshalb beim ersten Start nach: **Weitere Informationen → Trotzdem ausführen**.
+
+Ob die EXE wirklich aus diesem Repository stammt, lässt sich trotzdem prüfen:
+
+- **Prüfsumme:** Jedes Release nennt die SHA-256 der EXE. Unter Windows: `Get-FileHash .\KLAUS-Sequencer-58-v0.13.0.exe`
+- **Build-Attestation:** Ab dem nächsten Release belegt GitHub kryptografisch, welcher Commit und welcher Workflow die EXE gebaut haben. Mit der GitHub-CLI: `gh attestation verify .\KLAUS-Sequencer-58-vX.Y.Z.exe -R kolkrabeofdoom/klaus-sequencer-58`
+- **Selbst bauen:** Der Quellcode ist vollständig öffentlich; die EXE lässt sich lokal aus diesem Repository erzeugen (siehe [Selbst bauen](#selbst-bauen)).
+
+Klaus trägt also keinen gekauften Dienstausweis, aber eine lückenlose Herkunftsurkunde.
 
 ## Das Instrument
 
@@ -539,7 +551,8 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 | **v0.11** ✅ | Klaus würfelt mit Bedingungen | Bedingte Trigger als A:B-Zyklen (z. B. 1:2, 3:4) in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
 | **v0.12** ✅ | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
 | **v0.13** ✅ | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
-| **v1.0** | Klaus geht auf Tour | Installer und Codesignierung; Projektbrowser; Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
+| **v1.0** | Klaus geht auf Tour | Installer; Projektbrowser |
+| **v1.1** | Klaus bekommt Fingerspitzengefühl | Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
 | danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
 
 Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verlässliches Timing, danach neue Funktionen.
@@ -548,7 +561,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 
 | Bereich | Stand v0.13 | Nächste Schritte | Später |
 |---|---:|---|---|
-| Standalone Windows | ✅ | Installer/Signierung | weitere Desktop-Plattformen |
+| Standalone Windows | ✅, unsigniert mit SHA-256 und Build-Attestation | Installer | weitere Desktop-Plattformen; Signatur über die SignPath Foundation, falls nötig |
 | MIDI In/Out | ✅ | Geräteprofile mit Port und Kanal | erweiterte Routing-Matrix |
 | Bank/Program Change | ✅ | Bank-Select-Verhalten im Geräteprofil | gerätespezifische Patch-Bibliotheken |
 | Geräteprofile | Drum-Notenbelegung, sieben Werks-Profile ✅ | Rhythmussets des JV-2080 nach Soundliste | Notenbereiche für Melodiegeräte |
@@ -566,7 +579,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | MIDI-Export/-Import | Type 1 je Kette oder Reihe, Type 0, Import als Szene ✅ | Import langer Dateien über mehrere Szenen | Export einzelner Abschnitte |
 | Projektdateien/Undo | ✅ | Projektbrowser | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
-| Touch | grundlegend | Gesten und Skalierung | optimierte Tablet-Layouts |
+| Touch | grundlegend | Gesten und Skalierung (v1.1) | optimierte Tablet-Layouts |
 
 Die Roadmap ist eine Richtung, kein Dogma. Musikalisch sinnvolle Rückmeldungen dürfen sie verändern. Software ist schließlich ein sozialer Prozess – nur mit mehr Semikolons.
 
