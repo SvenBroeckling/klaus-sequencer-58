@@ -6,3 +6,4 @@ pub mod midi_export;
 pub mod model;
 pub mod persistence;
 pub mod theme;
+pub mod transport;

@@ -505,7 +505,8 @@ K.L.A.U.S. trennt musikalische Daten, Timing, MIDI, Persistenz und Oberfläche:
 | Modul | Verantwortung |
 |---|---|
 | `src/model.rs` | serialisierbare musikalische Daten, Ketten und Patterns |
-| `src/engine.rs` | Transport, Richtungen, Skip-Logik, Swing und Probability |
+| `src/engine.rs` | Step-Fortschritt, Richtungen, Skip-Logik, Swing und Probability |
+| `src/transport.rs` | Transportzeit in 24 PPQN, MIDI-Clock-Modi, quantisierte Szenenwechsel, Performance Capture sowie Take-, Song- und Timeline-Wiedergabe; ohne Fenster- und MIDI-Port-Abhängigkeit |
 | `src/midi.rs` | Ein-/Ausgänge, Scheduler, Note-On/Off und Panic |
 | `src/midi_export.rs` | Standard-MIDI-File-Export (Type 1, 480 PPQ) mit eingebautem Validator |
 | `src/generator.rs` | deterministische, tonale und rollenbasierte Motiverzeugung |

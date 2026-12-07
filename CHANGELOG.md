@@ -1,5 +1,12 @@
 # Changelog
 
+## Unveröffentlicht – auf dem Weg zu 0.10
+
+- Transportlogik aus `app.rs` in das neue Modul `src/transport.rs` verlagert: Transportzeit, MIDI-Clock-Modi, Szenenquantisierung, Performance Capture sowie Take-, Song- und Timeline-Wiedergabe
+- das Modul kennt weder egui noch MIDI-Ports; Panic- und Realtime-Nachrichten werden als Ausgaben gesammelt und von der Anwendung weitergereicht
+- elf neue Headless-Tests für Clock, Master-Realtime-Nachrichten, Follower, Szenenquantisierung, Aufnahme und Wiedergabe von Takes, Take-Schleifen und Songwiedergabe
+- keine Änderung am Programmverhalten oder am Projektformat
+
 ## 0.9.6 – Klaus räumt die Fahrpläne auf
 
 - Versionsfahrplan von v0.10 bis 1.0 und darüber hinaus in die Roadmap aufgenommen
