@@ -15,6 +15,7 @@
 - eigene Presets gelten projektübergreifend und liegen in `presets.klaus58.json` neben dem Autosave
 - Geräteprofile für Drumcomputer: eine benannte Notenbelegung pro Drum-Kette bestimmt Zeilen und Namen im Drum-Piano-Roll
 - Werks-Profil ROLAND TR-8 nach der MIDI-Implementierungstabelle 1.10; Open Hi-Hat, Toms, Crash und Ride sind damit im Drum-Piano-Roll erreichbar
+- weitere Werks-Profile: GENERAL MIDI (35–81), GENERAL MIDI · DRUMKIT (35–59), ROLAND TR-8S, ROLAND TR-06, KORG VOLCA BEATS und BEHRINGER RD-8, jeweils nach Spezifikation bzw. Herstellerunterlagen
 - Belegungen lassen sich im Inspector bearbeiten und als eigene Profile in der Preset-Bibliothek sichern; die Kette speichert eine Kopie im Projekt
 - Noten einer Drumreihe, die nicht im Profil stehen, erscheinen als zusätzliche Zeile `MIDI n`
 - korrigiert: Notenzeilen im Piano-Roll waren durch zu klein angeforderte Touch-Felder rund 70 px statt 50 px hoch; jetzt passen auf derselben Fläche etwa 40 % mehr Zeilen

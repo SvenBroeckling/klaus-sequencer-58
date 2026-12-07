@@ -407,7 +407,19 @@ Auch Drum-Reihen besitzen ein Piano-Roll. Externe Drumcomputer lassen sich dadur
 
 ### Geräteprofile für Drumcomputer
 
-Welche Zeilen das Drum-Piano-Roll zeigt und wie sie heißen, bestimmt das Geräteprofil der Kette. Ohne Profil gilt die Standardbelegung von Note 36 bis 43. Das Werks-Profil **ROLAND TR-8** folgt der MIDI-Implementierungstabelle der TR-8 (Version 1.10) und macht damit auch Open Hi-Hat (46), Mid und High Tom (47, 50), Crash (49) und Ride (51) direkt erreichbar. Noten, die in der Reihe vorkommen, aber nicht im Profil stehen, erscheinen zusätzlich als `MIDI n`, damit nichts unsichtbar weiterspielt.
+Welche Zeilen das Drum-Piano-Roll zeigt und wie sie heißen, bestimmt das Geräteprofil der Kette. Ohne Profil gilt die Standardbelegung von Note 36 bis 43. Werks-Profile gibt es für:
+
+| Profil | Noten | Quelle |
+|---|---|---|
+| GENERAL MIDI | alle 47 Percussion-Klänge, 35–81 | General MIDI System Level 1 |
+| GENERAL MIDI · DRUMKIT | 22 Schlagzeugklänge, 35–59 ohne Tambourine, Cowbell, Vibraslap | General MIDI System Level 1 |
+| ROLAND TR-8 | BD, RS, SD, HC, CH, LT, OH, MT, CC, HT, RC | MIDI Implementation Chart 1.10 (2014) |
+| ROLAND TR-8S | wie TR-8 | MIDI Implementation Chart 1.10 (2018) |
+| ROLAND TR-06 | BD, SD, CH, OH, LT, CY, HT | MIDI Implementation Chart 1.00 (2020) |
+| KORG VOLCA BEATS | Kick, Snare, Clap, Hats, Toms | MIDI Implementation Chart 1.00 (2013); Claves, Agogo und Crash haben dort keine Notennummer |
+| BEHRINGER RD-8 | 11 Instrumente inklusive Cowbell | Bedienungsanleitung, MIDI-Notenliste |
+
+Für Klangerzeuger mit mehreren Drum-Kits auf unterschiedlichen Belegungen, etwa die Rhythm-Sets eines Roland JV-2080, passt für GM-Kits das GM-Profil; für die übrigen Kits lässt sich die Belegung unter **BELEGUNG BEARBEITEN** nachbauen und als eigenes Profil sichern. Noten, die in der Reihe vorkommen, aber nicht im Profil stehen, erscheinen zusätzlich als `MIDI n`, damit nichts unsichtbar weiterspielt.
 
 Im Inspector wählt **GERÄTEPROFIL** die Belegung einer Drum-Kette. Unter **BELEGUNG BEARBEITEN** lassen sich Noten und Namen ändern, Zeilen ergänzen oder entfernen und das Ergebnis mit einem Namen als eigenes Profil sichern. Eigene Profile liegen in derselben projektübergreifenden Bibliothek wie die Arp-Presets. Die Kette selbst trägt eine Kopie ihres Profils im Projekt, sodass ein Projekt auch auf einem anderen Rechner ohne diese Bibliothek richtig beschriftet bleibt.
 

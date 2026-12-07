@@ -230,9 +230,18 @@ impl PresetLibrary {
     }
 }
 
-/// Eingebaute, anhand der Herstellerunterlagen geprüfte Geräteprofile.
+/// Eingebaute, anhand der Hersteller- bzw. Spezifikationsunterlagen geprüfte
+/// Geräteprofile.
 pub fn factory_device_profiles() -> Vec<DeviceProfile> {
-    vec![DeviceProfile::roland_tr8()]
+    vec![
+        DeviceProfile::general_midi(),
+        DeviceProfile::general_midi_drumkit(),
+        DeviceProfile::roland_tr8(),
+        DeviceProfile::roland_tr8s(),
+        DeviceProfile::roland_tr06(),
+        DeviceProfile::korg_volca_beats(),
+        DeviceProfile::behringer_rd8(),
+    ]
 }
 
 pub fn default_preset_path() -> PathBuf {
@@ -269,7 +278,8 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::{
-        ArpPreset, PresetLibrary, factory_arp_presets, load_presets, normalize_name, save_presets,
+        ArpPreset, PresetLibrary, factory_arp_presets, factory_device_profiles, load_presets,
+        normalize_name, save_presets,
     };
     use crate::model::{ArpMode, ArpeggiatorSettings, StepDivision};
 
@@ -375,7 +385,10 @@ mod tests {
             drum_notes: Vec::new(),
         };
         assert!(library.store_device(&empty).is_err());
-        assert_eq!(library.all_device_profiles().len(), 2);
+        assert_eq!(
+            library.all_device_profiles().len(),
+            factory_device_profiles().len() + 1
+        );
         assert!(library.remove_device("MEINE MPC"));
     }
 

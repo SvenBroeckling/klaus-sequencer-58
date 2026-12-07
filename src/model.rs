@@ -485,6 +485,138 @@ impl DeviceProfile {
         }
     }
 
+    /// Roland TR-8S, laut MIDI-Implementierungstabelle Version 1.10 (2018).
+    pub fn roland_tr8s() -> Self {
+        Self {
+            name: "ROLAND TR-8S".to_owned(),
+            ..Self::roland_tr8()
+        }
+    }
+
+    /// Roland TR-06, laut MIDI-Implementierungstabelle Version 1.00 (2020).
+    pub fn roland_tr06() -> Self {
+        Self {
+            name: "ROLAND TR-06".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "BD · BASS DRUM"),
+                DrumNote::new(38, "SD · SNARE"),
+                DrumNote::new(42, "CH · CLOSED HH"),
+                DrumNote::new(46, "OH · OPEN HH"),
+                DrumNote::new(47, "LT · LOW TOM"),
+                DrumNote::new(49, "CY · CYMBAL"),
+                DrumNote::new(50, "HT · HIGH TOM"),
+            ],
+        }
+    }
+
+    /// Korg volca beats, laut MIDI-Implementierungstabelle Version 1.00 (2013).
+    /// Claves, Agogo und Crash haben dort keine Notennummer.
+    pub fn korg_volca_beats() -> Self {
+        Self {
+            name: "KORG VOLCA BEATS".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "KICK"),
+                DrumNote::new(38, "SNARE"),
+                DrumNote::new(39, "CLAP"),
+                DrumNote::new(42, "CLOSED HAT"),
+                DrumNote::new(43, "LO TOM"),
+                DrumNote::new(46, "OPEN HAT"),
+                DrumNote::new(50, "HI TOM"),
+            ],
+        }
+    }
+
+    /// Behringer RD-8, laut Bedienungsanleitung (MIDI-Notenliste, S. 15).
+    pub fn behringer_rd8() -> Self {
+        Self {
+            name: "BEHRINGER RD-8".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "BASS DRUM"),
+                DrumNote::new(37, "RIMSHOT / CLAVES"),
+                DrumNote::new(39, "CLAP / MARACAS"),
+                DrumNote::new(40, "SNARE"),
+                DrumNote::new(42, "CLOSED HH"),
+                DrumNote::new(45, "LOW TOM / CONGA"),
+                DrumNote::new(46, "OPEN HH"),
+                DrumNote::new(47, "MID TOM / CONGA"),
+                DrumNote::new(50, "HIGH TOM / CONGA"),
+                DrumNote::new(51, "CYMBAL"),
+                DrumNote::new(56, "COWBELL"),
+            ],
+        }
+    }
+
+    /// General MIDI Level 1, vollständige Percussion-Belegung 35–81.
+    pub fn general_midi() -> Self {
+        const NAMES: [&str; 47] = [
+            "ACOUSTIC BASS DRUM",
+            "BASS DRUM 1",
+            "SIDE STICK",
+            "ACOUSTIC SNARE",
+            "HAND CLAP",
+            "ELECTRIC SNARE",
+            "LOW FLOOR TOM",
+            "CLOSED HI-HAT",
+            "HIGH FLOOR TOM",
+            "PEDAL HI-HAT",
+            "LOW TOM",
+            "OPEN HI-HAT",
+            "LOW-MID TOM",
+            "HI-MID TOM",
+            "CRASH CYMBAL 1",
+            "HIGH TOM",
+            "RIDE CYMBAL 1",
+            "CHINESE CYMBAL",
+            "RIDE BELL",
+            "TAMBOURINE",
+            "SPLASH CYMBAL",
+            "COWBELL",
+            "CRASH CYMBAL 2",
+            "VIBRASLAP",
+            "RIDE CYMBAL 2",
+            "HI BONGO",
+            "LOW BONGO",
+            "MUTE HI CONGA",
+            "OPEN HI CONGA",
+            "LOW CONGA",
+            "HIGH TIMBALE",
+            "LOW TIMBALE",
+            "HIGH AGOGO",
+            "LOW AGOGO",
+            "CABASA",
+            "MARACAS",
+            "SHORT WHISTLE",
+            "LONG WHISTLE",
+            "SHORT GUIRO",
+            "LONG GUIRO",
+            "CLAVES",
+            "HI WOOD BLOCK",
+            "LOW WOOD BLOCK",
+            "MUTE CUICA",
+            "OPEN CUICA",
+            "MUTE TRIANGLE",
+            "OPEN TRIANGLE",
+        ];
+        Self {
+            name: "GENERAL MIDI".to_owned(),
+            drum_notes: NAMES
+                .iter()
+                .enumerate()
+                .map(|(index, name)| DrumNote::new(35 + index as u8, name))
+                .collect(),
+        }
+    }
+
+    /// Das Schlagzeug-Kernstück von General MIDI: Noten 35–59 ohne Percussion.
+    pub fn general_midi_drumkit() -> Self {
+        let mut profile = Self::general_midi();
+        profile.name = "GENERAL MIDI · DRUMKIT".to_owned();
+        profile
+            .drum_notes
+            .retain(|note| note.pitch <= 59 && !matches!(note.pitch, 54 | 56 | 58));
+        profile
+    }
+
     /// Bereinigt ein Profil: Namen in Großbuchstaben, jede Note nur einmal,
     /// aufsteigend sortiert, leere Namen werden zu „MIDI n“.
     pub fn normalized(&self) -> Self {
