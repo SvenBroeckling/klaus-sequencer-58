@@ -551,7 +551,7 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 | **v0.11** ✅ | Klaus würfelt mit Bedingungen | Bedingte Trigger als A:B-Zyklen (z. B. 1:2, 3:4) in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
 | **v0.12** ✅ | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
 | **v0.13** ✅ | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
-| **v1.0** | Klaus geht auf Tour | Installer; Projektbrowser |
+| **v1.0** | Klaus geht auf Tour | Installer; Projektbrowser ✅ |
 | **v1.1** | Klaus bekommt Fingerspitzengefühl | Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
 | danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
 
@@ -577,7 +577,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Performance Capture | mehrere Takes/Loopblöcke, Kopieren/Einfügen, Zoom ✅ | Takes als Clip-Vorlage | erweiterte Automation |
 | Composer/Songmodus | Zeitleiste mit Zoom, Marker, Start ab Marker, CC-Automation ✅ | Kurvenformen (exponentiell, Stufen) | Abschnitte als Einheit verschieben |
 | MIDI-Export/-Import | Type 1 je Kette oder Reihe, Type 0, Import als Szene ✅ | Import langer Dateien über mehrere Szenen | Export einzelner Abschnitte |
-| Projektdateien/Undo | ✅ | Projektbrowser | Versionierung |
+| Projektdateien/Undo | Projektbrowser mit Zuletzt-Liste und Projektordner ✅ | Installer mit Dateizuordnung | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
 | Touch | grundlegend | Gesten und Skalierung (v1.1) | optimierte Tablet-Layouts |
 
@@ -680,6 +680,19 @@ Die Tests decken unter anderem Kettenvalidierung, Skip-Zyklen, Laufrichtungen, r
 
 ## Projektdateien und Autosave
 
+### Projektbrowser
+
+**PROJEKTE** in der Projektleiste öffnet den Projektbrowser. Auf Wunsch erscheint er auch gleich beim Start („BEIM START ZEIGEN“); schließt man ihn, geht es mit dem Autosave weiter, wo man aufgehört hat.
+
+- **ZULETZT GEÖFFNET:** die letzten zwölf geöffneten oder gespeicherten Projekte als Karten mit Titel, Tempo, Szenen, Clips und Alter der Datei. Das kleine x nimmt eine Karte aus der Liste, die Datei bleibt.
+- **PROJEKTORDNER:** alle Projekte im Projektordner und eine Ebene darunter, neueste zuerst. Standard ist `Dokumente\KLAUS Sequencer 58`; auch ein nach OneDrive umgeleiteter Dokumente-Ordner wird gefunden. **ÄNDERN …** wählt einen anderen Ordner, **STANDARD** kehrt zurück. **SPEICHERN UNTER** schlägt den Projektordner und einen Dateinamen aus dem Projekttitel vor.
+- **NEUES PROJEKT** beginnt mit leeren Reihen, aber mit der gewohnten Kettenaufteilung und den MIDI-Routen. **DATEI ÖFFNEN …** holt Projekte von überall.
+- **Ungesicherte Änderungen:** Hat das aktuelle Projekt Änderungen, die noch in keiner Datei stehen, fragt der Browser vor dem Wechsel: speichern, verwerfen oder abbrechen. Klaus wirft nichts weg, ohne vorher zu fragen.
+
+Wird K.L.A.U.S. mit einer Projektdatei als Argument gestartet, etwa per Doppelklick im Explorer, öffnet er direkt dieses Projekt.
+
+### Dateien
+
 Der Projektzustand ist versioniert und wird als JSON serialisiert. Seit v0.11 schreibt K.L.A.U.S. Projektformat 9; neu darin sind die A:B-Bedingungen der Steps. Format 8 brachte die persistente Szenen-Timeline. Ältere Projektdateien werden beim Öffnen automatisch auf den aktuellen Stand ergänzt. Autosaves werden atomisch geschrieben: Eine temporäre Datei wird erst nach erfolgreichem Schreiben aktiviert; vorhandene Daten erhalten währenddessen eine Sicherung.
 
 Standardpfad unter Windows:
@@ -690,7 +703,7 @@ Standardpfad unter Windows:
 
 Falls `%LOCALAPPDATA%` nicht verfügbar ist, wird `%APPDATA%` und anschließend das temporäre Systemverzeichnis verwendet.
 
-Eigene Arp-Presets und Geräteprofile liegen projektübergreifend im selben Ordner in `presets.klaus58.json` und werden ebenfalls erst vollständig geschrieben, bevor sie die alte Datei ersetzen.
+Eigene Arp-Presets und Geräteprofile liegen projektübergreifend im selben Ordner in `presets.klaus58.json` und werden ebenfalls erst vollständig geschrieben, bevor sie die alte Datei ersetzen. Die Zuletzt-Liste, der gewählte Projektordner und die Startoption des Browsers stehen daneben in `settings.klaus58.json`.
 
 ## Mitmachen
 

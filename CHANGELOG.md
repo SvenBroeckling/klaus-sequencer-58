@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+- **Projektbrowser** (PROJEKTE in der Projektleiste, ersetzt ÖFFNEN): Zuletzt-Liste mit zwölf Einträgen, Projektordner mit Karten für Titel, Tempo, Szenen, Clips und Alter, NEUES PROJEKT und DATEI ÖFFNEN
+- erscheint auf Wunsch beim Start statt des Infofensters; „BEIM START ZEIGEN“ lässt sich abschalten
+- Projektordner standardmäßig `Dokumente\KLAUS Sequencer 58` (auch umgeleitet nach OneDrive), änderbar; SPEICHERN UNTER schlägt ihn samt Dateinamen aus dem Titel vor
+- Nachfrage bei ungesicherten Änderungen vor dem Öffnen oder Neuanlegen: speichern, verwerfen oder abbrechen
+- eine Projektdatei als Startargument wird direkt geöffnet (Vorbereitung für die Dateizuordnung des Installers)
+- neue Datei `settings.klaus58.json` neben dem Autosave für Zuletzt-Liste, Projektordner und Startoption
 - Releases bleiben bewusst ohne Codesignierung; die Codesignierung ist aus dem v1.0-Fahrplan gestrichen
 - Fahrplan: Touch-Gesten und Skalierungstests als eigenes Paket v1.1 „Klaus bekommt Fingerspitzengefühl“ nach v1.0; v1.0 umfasst Installer und Projektbrowser
 - stattdessen erzeugt der Publish-Job eine Build-Attestation von GitHub für die EXE; prüfbar mit `gh attestation verify`

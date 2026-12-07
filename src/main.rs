@@ -20,6 +20,17 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "K.L.A.U.S. Sequencer 58",
         options,
-        Box::new(|cc| Ok(Box::new(KlausApp::new(cc)))),
+        Box::new(|cc| {
+            let mut app = KlausApp::new(cc);
+            // Doppelklick auf eine Projektdatei übergibt ihren Pfad als erstes
+            // Argument; Demo-Aufnahmen starten ohne Browser.
+            let capture = promo_capture
+                || std::env::var_os("KLAUS_TIMELINE_CAPTURE").is_some()
+                || std::env::var_os("KLAUS_COMPOSER_CAPTURE").is_some();
+            if !capture {
+                app.open_at_start(std::env::args_os().nth(1).map(std::path::PathBuf::from));
+            }
+            Ok(Box::new(app))
+        }),
     )
 }

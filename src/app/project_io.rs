@@ -73,8 +73,11 @@ impl KlausApp {
         self.project.sync_active_performance_take();
         match save_project_atomic(&self.project, &path) {
             Ok(()) => {
+                let json = self.project.to_json().unwrap_or_default();
+                self.last_saved_json = json.clone();
+                self.file_saved_json = json;
+                self.remember_project(&path);
                 self.project_path = Some(path);
-                self.last_saved_json = self.project.to_json().unwrap_or_default();
                 self.save_status = "PROJEKT GESPEICHERT".to_owned();
             }
             Err(error) => self.save_status = format!("SPEICHERFEHLER · {error}"),
@@ -90,10 +93,13 @@ impl KlausApp {
     }
 
     pub(super) fn save_project_as(&mut self) {
+        let folder = self.settings.projects_dir();
+        let _ = std::fs::create_dir_all(&folder);
         if let Some(path) = rfd::FileDialog::new()
             .set_title("K.L.A.U.S.-Projekt speichern")
             .add_filter("K.L.A.U.S.-Projekt", &["json"])
-            .set_file_name("night-drive.klaus58.json")
+            .set_directory(&folder)
+            .set_file_name(project_file_name(&self.project.title))
             .save_file()
         {
             self.save_project_to(path);
@@ -104,33 +110,91 @@ impl KlausApp {
         let Some(path) = rfd::FileDialog::new()
             .set_title("K.L.A.U.S.-Projekt öffnen")
             .add_filter("K.L.A.U.S.-Projekt", &["json"])
+            .set_directory(self.settings.projects_dir())
             .pick_file()
         else {
             return;
         };
+        self.request_open(ProjectRequest::File(path));
+    }
+
+    /// Lädt ein Projekt von der Platte, ohne nach ungesicherten Änderungen zu
+    /// fragen; das erledigt `request_open`.
+    pub(super) fn open_project_path(&mut self, path: PathBuf) -> bool {
         match load_project(&path) {
             Ok(project) => {
-                self.transport.engine.stop();
-                self.midi.panic();
-                self.project = project;
-                self.project_path = Some(path);
-                self.selected_lane = self.selected_lane.min(self.project.lanes.len() - 1);
-                self.selected_step = self.selected_step.min(STEPS_PER_LANE - 1);
-                self.transport.queued_scene = None;
-                self.transport.scene_timeline_playback_active = false;
-                self.selected_scene_timeline_entry = None;
-                self.transport.performance_capture_active = false;
-                self.transport.performance_playback_active = false;
-                self.transport.performance_playback_cursor = 0;
-                self.transport.pulses = 0;
-                self.transport.clock_accumulator = 0.0;
-                self.undo_stack.clear();
-                self.redo_stack.clear();
-                self.history_project = self.project.clone();
-                self.last_saved_json = self.project.to_json().unwrap_or_default();
+                self.replace_project(project, Some(path.clone()));
+                self.remember_project(&path);
                 self.save_status = "PROJEKT GEÖFFNET".to_owned();
+                true
             }
-            Err(error) => self.save_status = format!("ÖFFNUNGSFEHLER · {error}"),
+            Err(error) => {
+                self.save_status = format!("ÖFFNUNGSFEHLER · {error}");
+                false
+            }
         }
     }
+
+    pub(super) fn new_project(&mut self) {
+        self.replace_project(Project::blank(), None);
+        self.save_status = "NEUES PROJEKT".to_owned();
+    }
+
+    /// Tauscht das Projekt aus und setzt Transport, Auswahl und Verlauf zurück.
+    fn replace_project(&mut self, project: Project, path: Option<PathBuf>) {
+        self.transport.engine.stop();
+        self.midi.panic();
+        self.project = project;
+        self.project_path = path;
+        self.selected_lane = self.selected_lane.min(self.project.lanes.len() - 1);
+        self.selected_step = self.selected_step.min(STEPS_PER_LANE - 1);
+        self.transport.queued_scene = None;
+        self.transport.scene_timeline_playback_active = false;
+        self.selected_scene_timeline_entry = None;
+        self.transport.performance_capture_active = false;
+        self.transport.performance_playback_active = false;
+        self.transport.performance_playback_cursor = 0;
+        self.transport.pulses = 0;
+        self.transport.clock_accumulator = 0.0;
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.history_project = self.project.clone();
+        let json = self.project.to_json().unwrap_or_default();
+        self.last_saved_json = json.clone();
+        self.file_saved_json = json;
+    }
+
+    /// Wurde das Projekt seit dem letzten Speichern oder Öffnen verändert?
+    pub(super) fn has_unsaved_changes(&mut self) -> bool {
+        self.project.sync_all_active_patterns();
+        self.project.sync_active_performance_take();
+        self.project.to_json().unwrap_or_default() != self.file_saved_json
+    }
+
+    pub(super) fn remember_project(&mut self, path: &std::path::Path) {
+        self.settings.remember(path);
+        self.store_settings();
+    }
+
+    pub(super) fn store_settings(&mut self) {
+        if let Err(error) = save_settings(&self.settings, &self.settings_path) {
+            self.save_status = format!("EINSTELLUNGEN · {error}");
+        }
+    }
+}
+
+/// Dateiname aus dem Projekttitel: nur Buchstaben, Ziffern, Leerzeichen,
+/// Binde- und Unterstriche, damit Windows und die Desktop-App ihn mögen.
+pub(super) fn project_file_name(title: &str) -> String {
+    let clean: String = title
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+        .collect();
+    let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let stem = if clean.is_empty() {
+        "Projekt".to_owned()
+    } else {
+        clean
+    };
+    format!("{stem}{PROJECT_EXTENSION}")
 }
