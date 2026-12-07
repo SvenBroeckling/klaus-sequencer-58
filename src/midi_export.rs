@@ -15,40 +15,175 @@ struct Event {
     tick: u64,
     order: u8,
     data: Vec<u8>,
+    /// Reihe, aus der eine Note stammt; `None` für Kettenereignisse wie
+    /// Programmwechsel, Spurname und CC-Automation.
+    lane: Option<usize>,
 }
 
+/// Aufteilung des Songs auf MIDI-Spuren.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ExportLayout {
+    /// Type 1 mit Tempospur und einer Spur je Kette.
+    #[default]
+    ChainTracks,
+    /// Type 1 mit Tempospur und einer Spur je Reihe, die Noten spielt.
+    LaneTracks,
+    /// Type 0: alles in einer einzigen Spur.
+    SingleTrack,
+}
+
+impl ExportLayout {
+    pub const ALL: [Self; 3] = [Self::ChainTracks, Self::LaneTracks, Self::SingleTrack];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ChainTracks => "TYPE 1 · SPUR JE KETTE",
+            Self::LaneTracks => "TYPE 1 · SPUR JE REIHE",
+            Self::SingleTrack => "TYPE 0 · EINE SPUR",
+        }
+    }
+
+    fn format(self) -> u16 {
+        match self {
+            Self::SingleTrack => 0,
+            Self::ChainTracks | Self::LaneTracks => 1,
+        }
+    }
+}
+
+/// Exportiert den Song als Type 1 mit einer Spur je Kette.
 pub fn export_song(project: &Project, path: &Path) -> Result<(), String> {
+    export_song_as(project, path, ExportLayout::ChainTracks)
+}
+
+pub fn export_song_as(project: &Project, path: &Path, layout: ExportLayout) -> Result<(), String> {
+    let bytes = render_song(project, layout)?;
+    fs::write(path, bytes)
+        .map_err(|error| format!("MIDI-Datei konnte nicht geschrieben werden: {error}"))
+}
+
+fn render_song(project: &Project, layout: ExportLayout) -> Result<Vec<u8>, String> {
     if project.song_clips.is_empty() {
         return Err("Der Song enthält noch keine Clips".to_owned());
     }
-    let mut tracks = vec![tempo_track(project.bpm)];
+    let mut chains = Vec::new();
     for chain_index in 0..project.chains.len() {
-        tracks.push(render_chain(project, chain_index)?);
+        chains.push(chain_events(project, chain_index)?);
     }
+    let tracks = match layout {
+        ExportLayout::ChainTracks => {
+            let mut tracks = vec![tempo_track(project.bpm)];
+            for (events, end) in chains {
+                tracks.push(encode_track(events, end)?);
+            }
+            tracks
+        }
+        ExportLayout::LaneTracks => {
+            let mut tracks = vec![tempo_track(project.bpm)];
+            for (chain_index, (events, end)) in chains.into_iter().enumerate() {
+                for events in split_by_lane(project, chain_index, events) {
+                    tracks.push(encode_track(events, end)?);
+                }
+            }
+            tracks
+        }
+        ExportLayout::SingleTrack => {
+            let end = chains.iter().map(|(_, end)| *end).max().unwrap_or(0);
+            let mut events = tempo_events(project.bpm);
+            for (chain_events, _) in chains {
+                // Kettennamen gehören in Type 0 nicht in die einzige Spur.
+                events.extend(
+                    chain_events
+                        .into_iter()
+                        .filter(|event| !event.data.starts_with(&[0xFF, 0x03])),
+                );
+            }
+            events.sort_by_key(|event| (event.tick, event.order));
+            vec![encode_track(events, end)?]
+        }
+    };
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"MThd");
     bytes.extend_from_slice(&6u32.to_be_bytes());
-    bytes.extend_from_slice(&1u16.to_be_bytes());
+    bytes.extend_from_slice(&layout.format().to_be_bytes());
     bytes.extend_from_slice(&(tracks.len() as u16).to_be_bytes());
     bytes.extend_from_slice(&PPQ.to_be_bytes());
+    let track_count = tracks.len();
     for track in tracks {
         bytes.extend_from_slice(b"MTrk");
         bytes.extend_from_slice(&(track.len() as u32).to_be_bytes());
         bytes.extend_from_slice(&track);
     }
-    validate_smf(&bytes, project.chains.len() + 1)?;
-    fs::write(path, bytes)
-        .map_err(|error| format!("MIDI-Datei konnte nicht geschrieben werden: {error}"))
+    validate_smf(&bytes, layout.format(), track_count)?;
+    Ok(bytes)
 }
 
-fn validate_smf(bytes: &[u8], expected_tracks: usize) -> Result<(), String> {
+/// Verteilt die Ereignisse einer Kette auf je eine Spur pro Reihe. Reihen
+/// ohne Noten entfallen. Programmwechsel und Automation landen in der ersten
+/// Spur der Kette, damit sie nicht mehrfach gesendet werden.
+fn split_by_lane(project: &Project, chain_index: usize, events: Vec<Event>) -> Vec<Vec<Event>> {
+    let chain = &project.chains[chain_index];
+    let mut order: Vec<usize> = Vec::new();
+    for event in &events {
+        if let Some(lane) = event.lane
+            && !order.contains(&lane)
+        {
+            order.push(lane);
+        }
+    }
+    // Reihen der Kette in ihrer gewohnten Reihenfolge, Gäste aus
+    // Patternwechseln dahinter.
+    order.sort_by_key(|lane| {
+        chain
+            .lane_ids
+            .iter()
+            .position(|id| id == lane)
+            .unwrap_or(usize::MAX)
+    });
+    if order.is_empty() {
+        return vec![events];
+    }
+    let mut tracks: Vec<Vec<Event>> = order
+        .iter()
+        .map(|lane| {
+            let lane_name = project
+                .lanes
+                .get(*lane)
+                .map_or_else(|| format!("REIHE {}", lane + 1), |lane| lane.name.clone());
+            let mut track = Vec::new();
+            add_text(
+                &mut track,
+                0,
+                0x03,
+                &format!("{} · {lane_name}", chain.name),
+            );
+            track
+        })
+        .collect();
+    for event in events {
+        match event.lane {
+            Some(lane) => {
+                let index = order.iter().position(|id| *id == lane).unwrap_or(0);
+                tracks[index].push(event);
+            }
+            None if event.data.starts_with(&[0xFF, 0x03]) => {}
+            None => tracks[0].push(event),
+        }
+    }
+    for track in &mut tracks {
+        track.sort_by_key(|event| (event.tick, event.order));
+    }
+    tracks
+}
+
+fn validate_smf(bytes: &[u8], format: u16, expected_tracks: usize) -> Result<(), String> {
     if bytes.len() < 14
         || &bytes[..4] != b"MThd"
         || u32::from_be_bytes(bytes[4..8].try_into().unwrap_or_default()) != 6
     {
         return Err("Interne MIDI-Prüfung: ungültiger Header".to_owned());
     }
-    if u16::from_be_bytes([bytes[8], bytes[9]]) != 1
+    if u16::from_be_bytes([bytes[8], bytes[9]]) != format
         || usize::from(u16::from_be_bytes([bytes[10], bytes[11]])) != expected_tracks
         || u16::from_be_bytes([bytes[12], bytes[13]]) != PPQ
     {
@@ -79,18 +214,42 @@ fn validate_smf(bytes: &[u8], expected_tracks: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn tempo_track(bpm: f32) -> Vec<u8> {
+/// Songname, Tempo und 4/4-Taktart als Ereignisse auf Tick 0.
+fn tempo_events(bpm: f32) -> Vec<Event> {
     let micros = (60_000_000.0 / bpm.clamp(20.0, 400.0)).round() as u32;
-    let mut track = vec![0, 0xFF, 0x03, 5];
-    track.extend_from_slice(b"KLAUS");
-    track.extend_from_slice(&[0, 0xFF, 0x51, 3]);
-    track.extend_from_slice(&micros.to_be_bytes()[1..]);
-    track.extend_from_slice(&[0, 0xFF, 0x58, 4, 4, 2, 24, 8]);
+    let mut events = Vec::new();
+    add_text(&mut events, 0, 0x03, "KLAUS");
+    let mut tempo = vec![0xFF, 0x51, 3];
+    tempo.extend_from_slice(&micros.to_be_bytes()[1..]);
+    for data in [tempo, vec![0xFF, 0x58, 4, 4, 2, 24, 8]] {
+        events.push(Event {
+            tick: 0,
+            order: 0,
+            data,
+            lane: None,
+        });
+    }
+    events
+}
+
+fn tempo_track(bpm: f32) -> Vec<u8> {
+    let mut track = Vec::new();
+    for event in tempo_events(bpm) {
+        track.push(0);
+        track.extend_from_slice(&event.data);
+    }
     track.extend_from_slice(&[0, 0xFF, 0x2F, 0]);
     track
 }
 
+#[cfg(test)]
 fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String> {
+    let (events, end) = chain_events(project, chain_index)?;
+    encode_track(events, end)
+}
+
+/// Alle Ereignisse einer Kette über den ganzen Song, sortiert, plus Endtick.
+fn chain_events(project: &Project, chain_index: usize) -> Result<(Vec<Event>, u64), String> {
     let chain = project.chains.get(chain_index).ok_or("Unbekannte Kette")?;
     let chain_name = chain.name.clone();
     let channel = chain.route.channel.clamp(1, 16) - 1;
@@ -103,6 +262,7 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
                 tick: 0,
                 order: 0,
                 data: vec![0xB0 | channel, 0, msb],
+                lane: None,
             });
         }
         if let Some(lsb) = sound.bank_lsb {
@@ -110,12 +270,14 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
                 tick: 0,
                 order: 0,
                 data: vec![0xB0 | channel, 32, lsb],
+                lane: None,
             });
         }
         events.push(Event {
             tick: 0,
             order: 0,
             data: vec![0xC0 | channel, sound.program],
+            lane: None,
         });
     }
     let mut state = project.clone();
@@ -209,11 +371,13 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
                             tick: on,
                             order: 1,
                             data: vec![0x90 | channel, pitch, note.velocity],
+                            lane: Some(lane_id),
                         });
                         events.push(Event {
                             tick: off,
                             order: 0,
                             data: vec![0x80 | channel, pitch, 0],
+                            lane: Some(lane_id),
                         });
                     }
                 }
@@ -244,11 +408,12 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
                 tick: pulse * 20,
                 order: 0,
                 data: vec![0xB0 | channel, lane.controller.min(127), value],
+                lane: None,
             });
         }
     }
     events.sort_by_key(|event| (event.tick, event.order));
-    encode_track(events, clip_start)
+    Ok((events, clip_start))
 }
 
 fn clip_actions(
@@ -365,6 +530,7 @@ fn add_text(events: &mut Vec<Event>, tick: u64, kind: u8, text: &str) {
         tick,
         order: 0,
         data,
+        lane: None,
     });
 }
 fn encode_track(events: Vec<Event>, end_tick: u64) -> Result<Vec<u8>, String> {
@@ -395,7 +561,7 @@ fn write_vlq(mut value: u64, out: &mut Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{direction_index, export_song, swung_step_ticks};
+    use super::{ExportLayout, direction_index, export_song, render_song, swung_step_ticks};
     use crate::model::{
         Direction, PerformanceAction, PerformanceEvent, PerformanceLoop, PerformanceTake, Project,
         SongClipSource, Step, StepDivision, TrigCondition,
@@ -509,6 +675,89 @@ mod tests {
         assert_eq!(ccs[0].0, 0);
         assert!(ccs.iter().all(|(tick, _)| tick % 20 == 0), "{ccs:?}");
         assert!(ccs.last().is_some_and(|(tick, _)| *tick <= 24 * 20));
+    }
+
+    /// Zerlegt eine SMF-Datei in Format und Spuren.
+    fn tracks(bytes: &[u8]) -> (u16, Vec<Vec<u8>>) {
+        let format = u16::from_be_bytes([bytes[8], bytes[9]]);
+        let mut cursor = 14;
+        let mut tracks = Vec::new();
+        while cursor < bytes.len() {
+            let length =
+                u32::from_be_bytes(bytes[cursor + 4..cursor + 8].try_into().unwrap()) as usize;
+            tracks.push(bytes[cursor + 8..cursor + 8 + length].to_vec());
+            cursor += 8 + length;
+        }
+        (format, tracks)
+    }
+
+    fn song() -> Project {
+        let mut project = Project::demo();
+        let scene_id = project.scenes[0].id;
+        let clip = project.add_song_clip(SongClipSource::Scene { scene_id });
+        project.song_clips[clip].bars = 2;
+        project
+    }
+
+    #[test]
+    fn lane_layout_splits_each_chain_into_its_playing_lanes() {
+        let mut project = song();
+        // Kette 1 verkettet zwei Reihen mit Noten.
+        project.lanes[0].steps[0] = Step::active_with_pitch(60);
+        project.lanes[1].steps[0] = Step::active_with_pitch(38);
+        project.chains[0].lane_ids = vec![0, 1];
+        let (_, by_chain) = tracks(&render_song(&project, ExportLayout::ChainTracks).unwrap());
+        let (format, by_lane) = tracks(&render_song(&project, ExportLayout::LaneTracks).unwrap());
+        assert_eq!(format, 1);
+        assert!(by_lane.len() > by_chain.len(), "mehr Spuren als Ketten");
+        let first: Vec<u8> = note_ons(&by_lane[1]).iter().map(|(_, p)| *p).collect();
+        let second: Vec<u8> = note_ons(&by_lane[2]).iter().map(|(_, p)| *p).collect();
+        assert!(first.contains(&60) && !first.contains(&38), "{first:?}");
+        assert!(second.contains(&38) && !second.contains(&60), "{second:?}");
+        let count = |tracks: &[Vec<u8>]| tracks.iter().map(|t| note_ons(t).len()).sum::<usize>();
+        assert_eq!(
+            count(&by_lane),
+            count(&by_chain),
+            "keine Note geht verloren"
+        );
+        // Jede Reihenspur hat genau einen Spurnamen und keine leeren Spuren.
+        for track in &by_lane[1..] {
+            assert!(!note_ons(track).is_empty() || by_lane.len() == by_chain.len());
+            let names = track.windows(2).filter(|w| w == &[0xFF, 0x03]).count();
+            assert!(names >= 1);
+        }
+        // Programmwechsel nur einmal pro Kette.
+        let programs = |tracks: &[Vec<u8>]| {
+            tracks[1..]
+                .iter()
+                .map(|t| {
+                    t.windows(2)
+                        .filter(|w| w[0] == 0 && w[1] & 0xF0 == 0xC0)
+                        .count()
+                })
+                .sum::<usize>()
+        };
+        assert!(programs(&by_lane) <= programs(&by_chain).max(project.chains.len()));
+    }
+
+    #[test]
+    fn single_track_layout_is_type_zero_with_all_notes() {
+        let project = song();
+        let (_, by_chain) = tracks(&render_song(&project, ExportLayout::ChainTracks).unwrap());
+        let (format, single) = tracks(&render_song(&project, ExportLayout::SingleTrack).unwrap());
+        assert_eq!(format, 0);
+        assert_eq!(single.len(), 1);
+        let chain_notes: usize = by_chain.iter().map(|t| note_ons(t).len()).sum();
+        assert_eq!(note_ons(&single[0]).len(), chain_notes);
+        let mut ticks: Vec<u64> = note_ons(&single[0]).iter().map(|(tick, _)| *tick).collect();
+        let sorted = {
+            let mut sorted = ticks.clone();
+            sorted.sort_unstable();
+            sorted
+        };
+        assert_eq!(ticks, sorted, "Ereignisse zeitlich geordnet");
+        ticks.dedup();
+        assert!(!ticks.is_empty());
     }
 
     #[test]

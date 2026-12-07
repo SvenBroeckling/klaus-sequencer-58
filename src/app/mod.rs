@@ -12,7 +12,7 @@ use crate::midi::{
     MidiEvent, MidiInputEvent, MidiInputMessage, MidiInputService, MidiService, MidiStatus,
     NoteInput, control_change, decode_note, note_off, note_on, sound_selection_messages,
 };
-use crate::midi_export::export_song;
+use crate::midi_export::{ExportLayout, export_song_as};
 use crate::model::{
     ArpMode, AutomationLane, ClipTransition, DeviceProfile, Direction, DrumNote, GeneratorRole,
     LaneGeneratorConfig, LaneKind, MidiClockMode, MusicalScale, NoteEvent, PerformanceAction,
@@ -156,6 +156,8 @@ pub struct KlausApp {
     take_clipboard: Option<TakeClipboard>,
     /// Pixel pro Takt der Take-Zeitleiste; `None` = an die Breite angepasst.
     performance_zoom: Option<f32>,
+    /// Spuraufteilung beim MIDI-Export (Sitzungszustand).
+    export_layout: ExportLayout,
 }
 
 impl KlausApp {
@@ -381,6 +383,7 @@ impl KlausApp {
             take_paste_bar: 0,
             take_clipboard: None,
             performance_zoom: None,
+            export_layout: ExportLayout::default(),
         }
     }
 }

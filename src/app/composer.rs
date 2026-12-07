@@ -97,10 +97,18 @@ impl KlausApp {
                     }
                     if ui
                         .add_enabled(!clips.is_empty(), egui::Button::new("MIDI EXPORT"))
+                        .on_hover_text("Song als Standard-MIDI-Datei speichern")
                         .clicked()
                     {
                         export_midi = true;
                     }
+                    egui::ComboBox::from_id_salt("midi_export_layout")
+                        .selected_text(RichText::new(self.export_layout.label()).size(10.0))
+                        .show_ui(ui, |ui| {
+                            for layout in ExportLayout::ALL {
+                                ui.selectable_value(&mut self.export_layout, layout, layout.label());
+                            }
+                        });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
                             .button(if self.composer_fullscreen {
@@ -483,8 +491,13 @@ impl KlausApp {
                 .set_file_name(format!("{}.mid", self.project.title))
                 .save_file()
         {
-            self.save_status = match export_song(&self.project, &path) {
-                Ok(()) => format!("MIDI TYPE 1 GEPRÜFT + EXPORTIERT · {}", path.display()),
+            let layout = self.export_layout;
+            self.save_status = match export_song_as(&self.project, &path, layout) {
+                Ok(()) => format!(
+                    "MIDI {} GEPRÜFT + EXPORTIERT · {}",
+                    layout.label(),
+                    path.display()
+                ),
                 Err(error) => format!("MIDI-EXPORTFEHLER · {error}"),
             };
         }

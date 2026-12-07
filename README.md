@@ -369,13 +369,19 @@ Während der Songwiedergabe prüft Klaus die Kurven auf jedem der 24 Pulse pro V
 
 ## MIDI-Export
 
-**MIDI EXPORT** im Composer erzeugt ein Standard MIDI File **Type 1** mit 480 PPQ. Die Datei enthält eine Tempo-/Taktspur und eine separate Spur pro Kette. Dadurch lässt sie sich in üblichen DAWs und Hardware-Sequencern strukturiert weiterverwenden.
+**MIDI EXPORT** im Composer erzeugt ein Standard MIDI File mit 480 PPQ. Das Auswahlfeld daneben bestimmt die Spuraufteilung:
+
+- **TYPE 1 · SPUR JE KETTE** (Standard): Tempo-/Taktspur plus eine Spur pro Kette.
+- **TYPE 1 · SPUR JE REIHE:** Jede Reihe, die Noten spielt, bekommt eine eigene Spur namens „Kette · Reihe“. Praktisch für Drumketten, deren Instrumente in der DAW getrennt landen sollen. Programmwechsel und CC-Automation stehen nur in der ersten Spur der Kette, damit nichts doppelt gesendet wird.
+- **TYPE 0 · EINE SPUR:** Alles in einer einzigen Spur, für ältere Hardware-Sequencer, Grooveboxen und Player, die nur Type 0 lesen. Die MIDI-Kanäle bleiben erhalten.
+
+Alle drei Varianten enthalten dieselben Noten auf denselben Ticks; nur die Verpackung wechselt. Dadurch lässt sich der Song in üblichen DAWs und Hardware-Sequencern strukturiert weiterverwenden.
 
 Exportiert werden MIDI-Kanäle, Bank Select MSB/LSB, Program Change, polyphone Noten, Cliptransposition, Probability und Ratchets. Probability ist deterministisch: Derselbe Song ergibt denselben Export. Ketten mit unterschiedlichen Step-Divisionen behalten ihr jeweiliges Raster.
 
 Seit v0.9.5 werden Take-Ereignisse an ihren wirklichen Pulspositionen gerendert. Das gilt auch für Patternwechsel, Szenenstarts und Live-Skips innerhalb eines Takes. Wiederholungsblöcke benutzen in Songwiedergabe und Export dieselbe expandierte Ereignisfolge. Forward, Reverse, Ping-Pong und Random werden berücksichtigt; Random bleibt reproduzierbar. Swing verändert abwechselnd die Dauer gerader und ungerader Steps, bewahrt jedoch die gemeinsame Länge des Step-Paars.
 
-Vor dem Schreiben validiert K.L.A.U.S. die erzeugte Datei selbst: SMF-Header, Type 1, 480 PPQ, Anzahl und Länge aller Track-Chunks sowie jedes End-of-Track-Ereignis müssen stimmen. Note-Offs werden spätestens an der Clipgrenze gesetzt. Live-MIDI-Eingaben außerhalb gespeicherter Takes werden erwartungsgemäß nicht hellseherisch ergänzt; selbst Klaus hat Grenzen, auch wenn er sie gern mit einem Patchkabel dekoriert.
+Vor dem Schreiben validiert K.L.A.U.S. die erzeugte Datei selbst: SMF-Header, Format, 480 PPQ, Anzahl und Länge aller Track-Chunks sowie jedes End-of-Track-Ereignis müssen stimmen. Note-Offs werden spätestens an der Clipgrenze gesetzt. Live-MIDI-Eingaben außerhalb gespeicherter Takes werden erwartungsgemäß nicht hellseherisch ergänzt; selbst Klaus hat Grenzen, auch wenn er sie gern mit einem Patchkabel dekoriert.
 
 ## Patterns und Ketten
 
@@ -504,8 +510,8 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 |---|---|---|
 | **v0.9.6** ✅ | Klaus räumt die Fahrpläne auf | Dokumentation, Changelog und Roadmap auf den tatsächlichen Stand bringen |
 | **v0.10** ✅ | Klaus bekommt ein eigenes Uhrwerk | Transport, Songwiedergabe, Szenen-Timeline und Take-Playback aus `app.rs` in ein eigenständiges, testbares Modul lösen; eigener Sequencer-Thread mit Lookahead-Scheduler, der Noten und Clock-Pulse zu ihren exakten Zeitpunkten plant; Oberfläche sendet nur noch Befehle und liest einen Zustands-Snapshot; Headless-Timingtests und Praxistest mit virtuellem MIDI-Port und echter Hardware |
-| **v0.11** | Klaus würfelt mit Bedingungen | Bedingte Trigger als A:B-Zyklen (z. B. 1:2, 3:4) in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
-| **v0.12** | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
+| **v0.11** ✅ | Klaus würfelt mit Bedingungen | Bedingte Trigger als A:B-Zyklen (z. B. 1:2, 3:4) in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
+| **v0.12** ✅ | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
 | **v0.13** | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
 | **v1.0** | Klaus geht auf Tour | Installer und Codesignierung; Projektbrowser; Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
 | danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
@@ -529,9 +535,9 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Kettenpatterns | ✅ | Szenenverwaltung ausbauen | Song-/Kompositionsmodus |
 | Szenen | Duplizieren/Löschen/Timeline ✅ | komfortablere Abschnittsauswahl | szenenübergreifende Dramaturgie |
 | Live-Skips | ✅ | grafische Automation | Modulationsspuren |
-| Performance Capture | mehrere Takes/Loopblöcke ✅ | Kopieren/Einfügen, Zoom | erweiterte Automation |
+| Performance Capture | mehrere Takes/Loopblöcke, Kopieren/Einfügen, Zoom ✅ | Takes als Clip-Vorlage | erweiterte Automation |
 | Composer/Songmodus | Zeitleiste mit Zoom, Marker, Start ab Marker, CC-Automation ✅ | Kurvenformen (exponentiell, Stufen) | Abschnitte als Einheit verschieben |
-| MIDI-Export | Type 1 ✅ | Exportvarianten | Import |
+| MIDI-Export | Type 1 je Kette oder Reihe, Type 0 ✅ | Import | Export einzelner Abschnitte |
 | Projektdateien/Undo | ✅ | Projektbrowser | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
 | Touch | grundlegend | Gesten und Skalierung | optimierte Tablet-Layouts |
