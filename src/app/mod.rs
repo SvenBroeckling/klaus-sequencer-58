@@ -20,6 +20,7 @@ use crate::model::{
     StepState, TrigCondition,
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
+use crate::presets::{ArpPreset, PresetLibrary, default_preset_path, load_presets, save_presets};
 use crate::sequencer::{SequencerCore, SequencerThread, SharedCore, lock};
 use crate::step_edit::{self, StepClipboard, StepRange};
 use crate::theme;
@@ -128,6 +129,11 @@ pub struct KlausApp {
     /// Touch-Modus: Tipps auf die Stepnummern erweitern die Auswahl.
     range_select: bool,
     step_clipboard: Option<StepClipboard>,
+    /// Projektübergreifende Preset-Bibliothek und ihr Speicherort.
+    preset_library: PresetLibrary,
+    preset_path: PathBuf,
+    preset_name_input: String,
+    preset_status: String,
     piano_roll_status: String,
     selected_song_clip: Option<usize>,
 }
@@ -257,6 +263,11 @@ impl KlausApp {
             project.song_clips[third].bars = 4;
         }
 
+        let preset_path = default_preset_path();
+        let (preset_library, preset_status) = match load_presets(&preset_path) {
+            Ok(library) => (library, String::new()),
+            Err(error) => (PresetLibrary::default(), error),
+        };
         let selected_output = project
             .chains
             .iter()
@@ -331,6 +342,10 @@ impl KlausApp {
             selection_anchor: None,
             range_select: false,
             step_clipboard: None,
+            preset_library,
+            preset_path,
+            preset_name_input: String::new(),
+            preset_status,
             piano_roll_status: String::new(),
             selected_song_clip: composer_capture.then_some(1),
         }
@@ -907,6 +922,82 @@ mod tests {
         );
         drop(app);
         let _ = std::fs::remove_file(autosave);
+    }
+
+    fn rendered_texts(ctx: &eframe::egui::Context, app: &mut super::KlausApp) -> Vec<String> {
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1280.0, 2400.0),
+            )),
+            ..Default::default()
+        };
+        let mut texts = Vec::new();
+        for _ in 0..3 {
+            let output = ctx.run(input.clone(), |ctx| app.inspector(ctx));
+            texts = output
+                .shapes
+                .iter()
+                .filter_map(|shape| match &shape.shape {
+                    eframe::egui::epaint::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+        }
+        texts
+    }
+
+    #[test]
+    fn arp_presets_are_saved_shown_and_removed() {
+        let (ctx, mut app, autosave) = test_app("arp-presets");
+        let presets = std::env::temp_dir().join(format!(
+            "klaus-arp-presets-test-{}.json",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&presets);
+        app.preset_path = presets.clone();
+        app.preset_library = crate::presets::PresetLibrary::default();
+        app.selected_lane = 0;
+        app.project.chains[0].arpeggiator.enabled = true;
+
+        // Werks-Preset laden: Der Inspector zeigt seinen Namen.
+        crate::presets::factory_arp_presets()[0].apply_to(&mut app.project.chains[0].arpeggiator);
+        assert!(
+            rendered_texts(&ctx, &mut app)
+                .iter()
+                .any(|t| t == "KOSMISCHE ACHTEL")
+        );
+
+        // Eigene Variante sichern: Datei entsteht, Inspector zeigt das neue Preset.
+        app.project.chains[0].arpeggiator.ratchets = 4;
+        let preset = crate::presets::ArpPreset::from_settings(
+            "nachtzug",
+            &app.project.chains[0].arpeggiator,
+        );
+        app.store_arp_preset(preset);
+        assert_eq!(app.preset_status, "NACHTZUG GESICHERT");
+        let stored = crate::presets::load_presets(&presets).expect("Datei");
+        assert_eq!(stored.arp.len(), 1);
+        let texts = rendered_texts(&ctx, &mut app);
+        assert!(texts.iter().any(|t| t == "NACHTZUG"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "NACHTZUG LÖSCHEN"));
+
+        app.remove_arp_preset("NACHTZUG");
+        assert!(
+            crate::presets::load_presets(&presets)
+                .expect("Datei")
+                .arp
+                .is_empty()
+        );
+        assert!(
+            rendered_texts(&ctx, &mut app)
+                .iter()
+                .any(|t| t == "EIGENE EINSTELLUNG")
+        );
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+        let _ = std::fs::remove_file(presets);
     }
 
     #[test]

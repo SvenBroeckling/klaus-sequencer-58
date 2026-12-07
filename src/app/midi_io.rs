@@ -275,4 +275,36 @@ impl KlausApp {
             self.send_chain_sound(chain_index);
         }
     }
+
+    /// Sichert die aktuelle Arp-Einstellung als eigenes Preset.
+    pub(super) fn store_arp_preset(&mut self, preset: ArpPreset) {
+        let name = preset.name.clone();
+        let mut library = self.preset_library.clone();
+        if let Err(error) = library.store_arp(preset) {
+            self.preset_status = error;
+            return;
+        }
+        match save_presets(&library, &self.preset_path) {
+            Ok(()) => {
+                self.preset_library = library;
+                self.preset_name_input.clear();
+                self.preset_status = format!("{name} GESICHERT");
+            }
+            Err(error) => self.preset_status = error,
+        }
+    }
+
+    pub(super) fn remove_arp_preset(&mut self, name: &str) {
+        let mut library = self.preset_library.clone();
+        if !library.remove_arp(name) {
+            return;
+        }
+        match save_presets(&library, &self.preset_path) {
+            Ok(()) => {
+                self.preset_library = library;
+                self.preset_status = format!("{name} GELÖSCHT");
+            }
+            Err(error) => self.preset_status = error,
+        }
+    }
 }

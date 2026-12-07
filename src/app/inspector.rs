@@ -116,6 +116,9 @@ impl KlausApp {
                         ui.separator();
                         ui.label(RichText::new("KETTE").color(theme::MUTED).size(9.0));
                         let mut clear_arp_latch = false;
+                        let mut store_arp_preset: Option<ArpPreset> = None;
+                        let mut remove_arp_preset: Option<String> = None;
+                        let arp_presets = self.preset_library.all_arp_presets();
                         let mut render_arp = false;
                         let mut switch_pattern = None;
                         let mut send_sound = None;
@@ -360,6 +363,72 @@ impl KlausApp {
                             ui.label(RichText::new("ARPEGGIATOR").color(theme::ORANGE).size(10.0));
                             ui.checkbox(&mut chain.arpeggiator.enabled, "LIVE ARP AKTIV");
                             if chain.arpeggiator.enabled {
+                                ui.label(RichText::new("ARP-PRESET").color(theme::MUTED).size(9.0));
+                                let current = arp_presets
+                                    .iter()
+                                    .find(|(_, preset)| preset.matches(&chain.arpeggiator));
+                                egui::ComboBox::from_id_salt("arp_preset")
+                                    .width(ui.available_width())
+                                    .selected_text(current.map_or_else(
+                                        || "EIGENE EINSTELLUNG".to_owned(),
+                                        |(_, preset)| preset.name.clone(),
+                                    ))
+                                    .show_ui(ui, |ui| {
+                                        for (factory, preset) in &arp_presets {
+                                            let label = if *factory {
+                                                format!("WERK · {}", preset.name)
+                                            } else {
+                                                preset.name.clone()
+                                            };
+                                            if ui
+                                                .selectable_label(
+                                                    preset.matches(&chain.arpeggiator),
+                                                    label,
+                                                )
+                                                .clicked()
+                                            {
+                                                preset.apply_to(&mut chain.arpeggiator);
+                                                self.preset_status =
+                                                    format!("{} GELADEN", preset.name);
+                                            }
+                                        }
+                                    });
+                                ui.horizontal(|ui| {
+                                    ui.add_sized(
+                                        [118.0, 32.0],
+                                        egui::TextEdit::singleline(&mut self.preset_name_input)
+                                            .hint_text("NAME"),
+                                    );
+                                    if ui
+                                        .add(
+                                            egui::Button::new("SICHERN")
+                                                .min_size(egui::vec2(0.0, 32.0)),
+                                        )
+                                        .clicked()
+                                    {
+                                        store_arp_preset = Some(ArpPreset::from_settings(
+                                            &self.preset_name_input,
+                                            &chain.arpeggiator,
+                                        ));
+                                    }
+                                });
+                                if let Some((false, preset)) = current
+                                    && ui
+                                        .add(
+                                            egui::Button::new(format!("{} LÖSCHEN", preset.name))
+                                                .min_size(egui::vec2(0.0, 32.0)),
+                                        )
+                                        .clicked()
+                                {
+                                    remove_arp_preset = Some(preset.name.clone());
+                                }
+                                if !self.preset_status.is_empty() {
+                                    ui.label(
+                                        RichText::new(&self.preset_status)
+                                            .color(theme::MUTED)
+                                            .size(9.0),
+                                    );
+                                }
                                 egui::ComboBox::from_id_salt("arp_mode")
                                     .selected_text(arp_mode_label(chain.arpeggiator.mode))
                                     .show_ui(ui, |ui| {
@@ -433,6 +502,12 @@ impl KlausApp {
 
                         if clear_arp_latch {
                             self.clear_arp_latch();
+                        }
+                        if let Some(preset) = store_arp_preset {
+                            self.store_arp_preset(preset);
+                        }
+                        if let Some(name) = remove_arp_preset {
+                            self.remove_arp_preset(&name);
                         }
                         if link_with_next {
                             self.transport.engine.stop();
