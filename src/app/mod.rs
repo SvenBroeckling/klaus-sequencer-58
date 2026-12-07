@@ -39,6 +39,7 @@ mod midi_io;
 mod performance;
 mod piano_roll;
 mod project_io;
+mod scene_generator_window;
 mod scene_timeline;
 mod toolbar;
 mod transport_actions;
@@ -77,6 +78,7 @@ enum GeneratorAction {
     Apply,
     Discard,
     ResetProfile,
+    OpenSceneGenerator,
 }
 
 pub struct KlausApp {
@@ -162,6 +164,10 @@ pub struct KlausApp {
     export_layout: ExportLayout,
     /// Offener MIDI-Importdialog.
     midi_import: Option<import_window::MidiImportDialog>,
+    scene_generator_open: bool,
+    /// Reihen, die der Szenengenerator unverändert lässt.
+    scene_generator_keep: Vec<bool>,
+    scene_generator_name: String,
 }
 
 impl KlausApp {
@@ -389,6 +395,9 @@ impl KlausApp {
             performance_zoom: None,
             export_layout: ExportLayout::default(),
             midi_import: None,
+            scene_generator_open: false,
+            scene_generator_keep: Vec::new(),
+            scene_generator_name: String::new(),
         }
     }
 }
@@ -509,6 +518,7 @@ impl KlausApp {
         self.generator_window(ctx);
         self.performance_window(ctx);
         self.midi_import_window(ctx);
+        self.scene_generator_window(ctx);
         self.scene_timeline_window(ctx);
         self.composer_window(ctx);
         self.about_window(ctx);
@@ -820,6 +830,44 @@ mod tests {
         app.autosave_path = autosave.clone();
         app.project = crate::model::Project::demo();
         (ctx, app, autosave)
+    }
+
+    #[test]
+    fn scene_generator_window_previews_and_creates_a_scene() {
+        let (ctx, mut app, autosave) = test_app("scene-generator");
+        app.scene_generator_open = true;
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1024.0, 900.0),
+            )),
+            ..Default::default()
+        };
+        let mut texts = Vec::new();
+        for _ in 0..2 {
+            let output = ctx.run(input.clone(), |ctx| app.scene_generator_window(ctx));
+            texts = output
+                .shapes
+                .iter()
+                .filter_map(|shape| match &shape.shape {
+                    eframe::egui::epaint::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+        }
+        assert!(
+            texts.iter().any(|text| text == "ALS NEUE SZENE ÜBERNEHMEN"),
+            "{texts:?}"
+        );
+        assert!(texts.iter().any(|text| text == "BASS-PULS"), "{texts:?}");
+        assert_eq!(app.scene_generator_keep.len(), app.project.lanes.len());
+
+        let scenes = app.project.scenes.len();
+        let lanes = crate::scene_generator::generate_scene(&app.project, &app.scene_generator_keep);
+        crate::scene_generator::create_scene(&mut app.project, &lanes, "test").unwrap();
+        assert_eq!(app.project.scenes.len(), scenes + 1);
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
     }
 
     #[test]

@@ -11,6 +11,12 @@
 - Drumnoten werden über das Geräteprofil der Kette umgelegt, mit Ersatz aus derselben Instrumentenfamilie
 - Leser robust gegen kaputte Dateien: Running Status, Velocity-0-Note-Offs, SysEx, unbekannte Chunks; SMPTE-Zeitbasis wird abgelehnt
 - Test: exportierte Szene kommt nach dem Import Step für Step zurück
+- **Szenengenerator** (GANZE SZENE … im Generatorfenster): erzeugt alle Reihen auf einmal mit abgestimmten Rollen
+- gemeinsame Akkordfolge aus Skalen-Dreiklängen: Bordun, Pendel, Kadenz, Aufstieg; Bass auf Grundtönen, Akkord-Puls spielt den Akkord, Melodien landen auf schweren Zählzeiten auf Akkordtönen
+- rhythmische Abstimmung: Bass weicht der Kick aus (außer auf 1 und 3), die Gegenmelodie antwortet dem Ostinato
+- Energieregler für Dichte und Hitze aller Rollen; einzelne Reihen lassen sich behalten und zählen trotzdem mit
+- Live-Vorschau aller acht Reihen; Ergebnis als neue Szene mit neuen Pattern
+- Energie und Akkordfolge im Projekt gespeichert, ältere Projekte laden mit Standardwerten
 - Roadmap: v0.11 und v0.12 als erledigt markiert
 
 ## 0.12 (unveröffentlicht) – Klaus zeichnet Kurven

@@ -8,6 +8,7 @@ pub mod midi_import;
 pub mod model;
 pub mod persistence;
 pub mod presets;
+pub mod scene_generator;
 pub mod sequencer;
 pub mod step_edit;
 pub mod take_edit;
