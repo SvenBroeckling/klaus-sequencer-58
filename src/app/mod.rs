@@ -8,6 +8,10 @@ use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, Stroke, Textur
 use crate::arpeggiator::{Arpeggiator, build_arp_sequence};
 use crate::engine::next_timed_index;
 use crate::generator::{GenerationMode, generate_lane};
+use crate::library::{
+    AppSettings, PROJECT_EXTENSION, ProjectCard, default_settings_path, load_settings,
+    save_settings,
+};
 use crate::midi::{
     MidiEvent, MidiInputEvent, MidiInputMessage, MidiInputService, MidiService, MidiStatus,
     NoteInput, control_change, decode_note, note_off, note_on, sound_selection_messages,
@@ -27,6 +31,7 @@ use crate::step_edit::{self, StepClipboard, StepRange};
 use crate::take_edit::{self, TakeClipboard};
 use crate::theme;
 use crate::transport::{Transport, TransportOutput};
+pub(crate) use project_browser::ProjectRequest;
 
 mod about;
 mod composer;
@@ -38,6 +43,7 @@ mod matrix;
 mod midi_io;
 mod performance;
 mod piano_roll;
+mod project_browser;
 mod project_io;
 mod scene_generator_window;
 mod scene_timeline;
@@ -100,6 +106,16 @@ pub struct KlausApp {
     autosave_path: PathBuf,
     last_autosave: Instant,
     last_saved_json: String,
+    /// Stand beim letzten Speichern oder Öffnen einer Projektdatei; Grundlage
+    /// für die Frage nach ungesicherten Änderungen.
+    file_saved_json: String,
+    settings: AppSettings,
+    settings_path: PathBuf,
+    project_browser_open: bool,
+    recent_cards: Vec<ProjectCard>,
+    folder_cards: Vec<ProjectCard>,
+    /// Wartet auf die Antwort, was mit ungesicherten Änderungen geschieht.
+    pending_request: Option<ProjectRequest>,
     save_status: String,
     midi_input: MidiInputService,
     midi_input_ports: Vec<String>,
@@ -337,7 +353,14 @@ impl KlausApp {
             midi_status: MidiStatus::Disconnected,
             autosave_path,
             last_autosave: Instant::now(),
+            file_saved_json: last_saved_json.clone(),
             last_saved_json,
+            settings: load_settings(&default_settings_path()),
+            settings_path: default_settings_path(),
+            project_browser_open: false,
+            recent_cards: Vec::new(),
+            folder_cards: Vec::new(),
+            pending_request: None,
             save_status,
             midi_input: MidiInputService::new(),
             midi_input_ports: Vec::new(),
@@ -519,6 +542,7 @@ impl KlausApp {
         self.performance_window(ctx);
         self.midi_import_window(ctx);
         self.scene_generator_window(ctx);
+        self.project_browser_window(ctx);
         self.scene_timeline_window(ctx);
         self.composer_window(ctx);
         self.about_window(ctx);
@@ -830,6 +854,94 @@ mod tests {
         app.autosave_path = autosave.clone();
         app.project = crate::model::Project::demo();
         (ctx, app, autosave)
+    }
+
+    #[test]
+    fn project_browser_opens_cards_and_guards_unsaved_changes() {
+        let (ctx, mut app, autosave) = test_app("browser");
+        let dir = std::env::temp_dir().join(format!("klaus-browser-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        app.settings_path = dir.join("settings.klaus58.json");
+        app.settings = crate::library::AppSettings {
+            projects_dir: Some(dir.clone()),
+            ..Default::default()
+        };
+        let mut song = crate::model::Project::demo();
+        song.title = "Orbit".to_owned();
+        let path = dir.join("Orbit.klaus58.json");
+        crate::persistence::save_project_atomic(&song, &path).unwrap();
+
+        // Unverändertes Projekt: Browser zeigt die Karte, Antippen öffnet.
+        app.file_saved_json = app.project.to_json().unwrap();
+        app.open_project_browser();
+        assert_eq!(app.folder_cards.len(), 1);
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1024.0, 768.0),
+            )),
+            ..Default::default()
+        };
+        let mut texts = Vec::new();
+        for _ in 0..2 {
+            let output = ctx.run(input.clone(), |ctx| app.project_browser_window(ctx));
+            texts = output
+                .shapes
+                .iter()
+                .filter_map(|shape| match &shape.shape {
+                    eframe::egui::epaint::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+        }
+        assert!(
+            texts.iter().any(|text| text == "NEUES PROJEKT"),
+            "{texts:?}"
+        );
+        assert!(texts.iter().any(|text| text == "Orbit"), "{texts:?}");
+        app.request_open(super::ProjectRequest::File(path.clone()));
+        assert_eq!(app.project.title, "Orbit");
+        assert_eq!(app.project_path.as_ref(), Some(&path));
+        assert!(!app.project_browser_open);
+        assert_eq!(app.settings.recent, vec![path.clone()]);
+        assert_eq!(
+            crate::library::load_settings(&app.settings_path).recent,
+            vec![path.clone()],
+            "Zuletzt-Liste ist gespeichert"
+        );
+
+        // Geänderte Noten: Erst nachfragen, dann auf Wunsch verwerfen.
+        app.project.lanes[0].steps[3] = crate::model::Step::active_with_pitch(61);
+        app.request_open(super::ProjectRequest::New);
+        assert_eq!(app.pending_request, Some(super::ProjectRequest::New));
+        assert_eq!(app.project.title, "Orbit", "noch nichts ersetzt");
+        app.pending_request = None;
+        app.project = crate::model::Project::demo();
+        app.file_saved_json = app.project.to_json().unwrap();
+        app.request_open(super::ProjectRequest::New);
+        assert_eq!(app.project.title, "Neues Projekt");
+        assert_eq!(app.project_path, None);
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn project_file_names_are_safe() {
+        assert_eq!(
+            super::project_io::project_file_name("Night Drive"),
+            "Night Drive.klaus58.json"
+        );
+        assert_eq!(
+            super::project_io::project_file_name("A/B: Rock & Roll?"),
+            "AB Rock Roll.klaus58.json"
+        );
+        assert_eq!(
+            super::project_io::project_file_name("  "),
+            "Projekt.klaus58.json"
+        );
     }
 
     #[test]

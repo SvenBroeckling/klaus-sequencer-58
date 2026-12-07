@@ -2,6 +2,7 @@ pub mod app;
 pub mod arpeggiator;
 pub mod engine;
 pub mod generator;
+pub mod library;
 pub mod midi;
 pub mod midi_export;
 pub mod midi_import;

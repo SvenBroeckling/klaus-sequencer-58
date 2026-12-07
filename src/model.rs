@@ -1143,6 +1143,25 @@ impl Project {
         project
     }
 
+    /// Leeres Projekt mit der Kettenaufteilung und den Routen des Demos, aber
+    /// ohne Noten, Clips und Takes: Ausgangspunkt für „NEUES PROJEKT“.
+    pub fn blank() -> Self {
+        let mut project = Self::demo();
+        project.title = "Neues Projekt".to_owned();
+        for lane in &mut project.lanes {
+            lane.steps = vec![Step::rest(); STEPS_PER_LANE];
+            lane.muted = false;
+            lane.solo = false;
+        }
+        project.patterns.clear();
+        project.active_pattern_by_chain.clear();
+        project.scenes.clear();
+        project.active_scene = None;
+        project.ensure_patterns();
+        project.ensure_scenes();
+        project
+    }
+
     pub fn ensure_performance_takes(&mut self) {
         if self.performance_takes.is_empty() {
             self.performance_takes.push(PerformanceTake {

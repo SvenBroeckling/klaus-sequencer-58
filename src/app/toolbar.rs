@@ -146,8 +146,12 @@ impl KlausApp {
             )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("ÖFFNEN").clicked() {
-                        self.open_project();
+                    if ui
+                        .button("PROJEKTE")
+                        .on_hover_text("Projektbrowser: zuletzt geöffnet, Projektordner, neu")
+                        .clicked()
+                    {
+                        self.open_project_browser();
                     }
                     if ui.button("SPEICHERN").clicked() {
                         self.save_project();
