@@ -1,14 +1,15 @@
 //! Preset-Bibliothek, die über Projekte hinweg gilt.
 //!
 //! Werks-Presets sind fest eingebaut. Eigene Presets liegen in einer JSON-Datei
-//! neben dem Autosave und stehen damit in jedem Projekt zur Verfügung.
+//! neben dem Autosave und stehen damit in jedem Projekt zur Verfügung. Die
+//! Bibliothek enthält Arp-Presets und Geräteprofile mit Drum-Notenbelegung.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{ArpMode, ArpeggiatorSettings, StepDivision};
+use crate::model::{ArpMode, ArpeggiatorSettings, DeviceProfile, StepDivision};
 use crate::persistence::default_autosave_path;
 
 pub const PRESET_FORMAT_VERSION: u32 = 1;
@@ -134,6 +135,8 @@ pub struct PresetLibrary {
     pub format_version: u32,
     #[serde(default)]
     pub arp: Vec<ArpPreset>,
+    #[serde(default)]
+    pub devices: Vec<DeviceProfile>,
 }
 
 impl Default for PresetLibrary {
@@ -141,6 +144,7 @@ impl Default for PresetLibrary {
         Self {
             format_version: PRESET_FORMAT_VERSION,
             arp: Vec::new(),
+            devices: Vec::new(),
         }
     }
 }
@@ -181,6 +185,54 @@ impl PresetLibrary {
         self.arp.retain(|preset| preset.name != name);
         self.arp.len() != before
     }
+
+    /// Werks-Geräteprofile, gefolgt von den eigenen; `true` markiert Werks-Profile.
+    pub fn all_device_profiles(&self) -> Vec<(bool, DeviceProfile)> {
+        factory_device_profiles()
+            .into_iter()
+            .map(|profile| (true, profile))
+            .chain(self.devices.iter().cloned().map(|profile| (false, profile)))
+            .collect()
+    }
+
+    /// Legt ein eigenes Geräteprofil an oder überschreibt eines mit gleichem Namen.
+    pub fn store_device(&mut self, profile: &DeviceProfile) -> Result<DeviceProfile, String> {
+        let profile = profile.normalized();
+        if profile.name.is_empty() {
+            return Err("BITTE EINEN NAMEN EINGEBEN".to_owned());
+        }
+        if profile.drum_notes.is_empty() {
+            return Err("DAS PROFIL BRAUCHT MINDESTENS EINE NOTE".to_owned());
+        }
+        if profile.name == DeviceProfile::standard().name
+            || factory_device_profiles()
+                .iter()
+                .any(|factory| factory.name == profile.name)
+        {
+            return Err(format!("{} IST EIN WERKS-PROFIL", profile.name));
+        }
+        match self
+            .devices
+            .iter_mut()
+            .find(|item| item.name == profile.name)
+        {
+            Some(existing) => *existing = profile.clone(),
+            None => self.devices.push(profile.clone()),
+        }
+        self.devices.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(profile)
+    }
+
+    pub fn remove_device(&mut self, name: &str) -> bool {
+        let before = self.devices.len();
+        self.devices.retain(|profile| profile.name != name);
+        self.devices.len() != before
+    }
+}
+
+/// Eingebaute, anhand der Herstellerunterlagen geprüfte Geräteprofile.
+pub fn factory_device_profiles() -> Vec<DeviceProfile> {
+    vec![DeviceProfile::roland_tr8()]
 }
 
 pub fn default_preset_path() -> PathBuf {
@@ -294,6 +346,40 @@ mod tests {
     }
 
     #[test]
+    fn device_profiles_are_normalized_stored_and_protected() {
+        use crate::model::{DeviceProfile, DrumNote};
+        let mut library = PresetLibrary::default();
+        let profile = DeviceProfile {
+            name: " meine  mpc ".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(40, "snare"),
+                DrumNote::new(36, "kick"),
+                DrumNote::new(40, "doppelt"),
+                DrumNote::new(44, " "),
+            ],
+        };
+        let stored = library.store_device(&profile).expect("speichern");
+        assert_eq!(stored.name, "MEINE MPC");
+        let notes: Vec<(u8, &str)> = stored
+            .drum_notes
+            .iter()
+            .map(|note| (note.pitch, note.label.as_str()))
+            .collect();
+        assert_eq!(notes, vec![(36, "KICK"), (40, "SNARE"), (44, "MIDI 44")]);
+
+        let tr8 = DeviceProfile::roland_tr8();
+        assert!(library.store_device(&tr8).is_err());
+        assert!(library.store_device(&DeviceProfile::standard()).is_err());
+        let empty = DeviceProfile {
+            name: "LEER".to_owned(),
+            drum_notes: Vec::new(),
+        };
+        assert!(library.store_device(&empty).is_err());
+        assert_eq!(library.all_device_profiles().len(), 2);
+        assert!(library.remove_device("MEINE MPC"));
+    }
+
+    #[test]
     fn library_round_trips_and_a_missing_file_is_empty() {
         let path = temp_path("presets");
         assert_eq!(
@@ -308,6 +394,12 @@ mod tests {
                 &ArpeggiatorSettings::default(),
             ))
             .expect("speichern");
+        library
+            .store_device(&crate::model::DeviceProfile {
+                name: "Kiste".to_owned(),
+                drum_notes: vec![crate::model::DrumNote::new(36, "BD")],
+            })
+            .expect("Profil");
         save_presets(&library, &path).expect("schreiben");
         assert_eq!(load_presets(&path).expect("lesen"), library);
         let _ = std::fs::remove_file(path);

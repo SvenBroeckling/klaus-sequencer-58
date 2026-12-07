@@ -14,10 +14,10 @@ use crate::midi::{
 };
 use crate::midi_export::export_song;
 use crate::model::{
-    ArpMode, ClipTransition, Direction, GeneratorRole, LaneGeneratorConfig, LaneKind,
-    MidiClockMode, MusicalScale, NoteEvent, PerformanceAction, PerformanceEvent, PerformanceLoop,
-    Project, STEPS_PER_LANE, SceneLaunchQuantization, SongClipSource, Step, StepDivision,
-    StepState, TrigCondition,
+    ArpMode, ClipTransition, DeviceProfile, Direction, DrumNote, GeneratorRole,
+    LaneGeneratorConfig, LaneKind, MidiClockMode, MusicalScale, NoteEvent, PerformanceAction,
+    PerformanceEvent, PerformanceLoop, Project, STEPS_PER_LANE, SceneLaunchQuantization,
+    SongClipSource, Step, StepDivision, StepState, TrigCondition,
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
 use crate::presets::{ArpPreset, PresetLibrary, default_preset_path, load_presets, save_presets};
@@ -134,6 +134,8 @@ pub struct KlausApp {
     preset_path: PathBuf,
     preset_name_input: String,
     preset_status: String,
+    device_name_input: String,
+    device_status: String,
     piano_roll_status: String,
     selected_song_clip: Option<usize>,
 }
@@ -346,6 +348,8 @@ impl KlausApp {
             preset_path,
             preset_name_input: String::new(),
             preset_status,
+            device_name_input: String::new(),
+            device_status: String::new(),
             piano_roll_status: String::new(),
             selected_song_clip: composer_capture.then_some(1),
         }
@@ -485,6 +489,7 @@ impl Drop for KlausApp {
 #[cfg(test)]
 mod tests {
     use super::labels::performance_position_label;
+    use crate::model::{DeviceProfile, DrumNote};
     use crate::transport::quantization_boundary_crossed;
 
     #[test]
@@ -994,6 +999,117 @@ mod tests {
                 .iter()
                 .any(|t| t == "EIGENE EINSTELLUNG")
         );
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+        let _ = std::fs::remove_file(presets);
+    }
+
+    #[test]
+    fn tr8_profile_shapes_the_drum_piano_roll() {
+        let (ctx, mut app, autosave) = test_app("drum-profile");
+        let drum_lane = app
+            .project
+            .lanes
+            .iter()
+            .position(|lane| lane.kind == crate::model::LaneKind::Drums)
+            .expect("Drumreihe");
+        app.selected_lane = drum_lane;
+        let chain = app.selected_chain_index().expect("Kette");
+
+        // Ohne Profil: die bisherige Standardbelegung 36–43.
+        app.project.lanes[drum_lane].steps = vec![crate::model::Step::rest(); 16];
+        let standard: Vec<u8> = app.drum_rows().iter().map(|(pitch, _)| *pitch).collect();
+        assert_eq!(standard, (36..=43).collect::<Vec<u8>>());
+
+        // TR-8: Open Hi-Hat und Becken werden erreichbar, fremde Noten bleiben sichtbar.
+        app.project.chains[chain].device_profile = Some(DeviceProfile::roland_tr8());
+        app.project.lanes[drum_lane].steps[0] = crate::model::Step::active_with_pitch(60);
+        let rows = app.drum_rows();
+        assert!(rows.contains(&(46, "OH · OPEN HH".to_owned())));
+        assert!(rows.contains(&(51, "RC · RIDE".to_owned())));
+        assert!(rows.contains(&(60, "MIDI 60".to_owned())));
+
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1280.0, 1400.0),
+            )),
+            ..Default::default()
+        };
+        let mut texts = Vec::new();
+        let mut row_tops = Vec::new();
+        for _ in 0..3 {
+            let output = ctx.run(input.clone(), |ctx| {
+                app.inspector(ctx);
+                app.piano_roll(ctx);
+            });
+            texts.clear();
+            row_tops.clear();
+            for shape in &output.shapes {
+                if let eframe::egui::epaint::Shape::Text(text) = &shape.shape {
+                    let content = text.galley.text().to_owned();
+                    if content == "RC · RIDE" || content == "HT · HIGH TOM" {
+                        row_tops.push(text.pos.y);
+                    }
+                    texts.push(content);
+                }
+            }
+        }
+        // Benachbarte Notenzeilen: 44 px Touch-Ziel plus 6 px Abstand.
+        assert_eq!(row_tops.len(), 2);
+        assert!(
+            (row_tops[1] - row_tops[0]).abs() <= 52.0,
+            "Zeilenabstand {row_tops:?}"
+        );
+        // Die obersten Zeilen sind ohne Scrollen sichtbar.
+        assert!(texts.iter().any(|t| t == "RC · RIDE"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "CC · CRASH"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "GERÄTEPROFIL"));
+        assert!(texts.iter().any(|t| t == "ROLAND TR-8"));
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn device_profiles_are_saved_to_the_library_and_the_chain() {
+        let (_ctx, mut app, autosave) = test_app("device-library");
+        let presets = std::env::temp_dir().join(format!(
+            "klaus-device-presets-test-{}.json",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&presets);
+        app.preset_path = presets.clone();
+        app.preset_library = crate::presets::PresetLibrary::default();
+
+        // Werks-Namen sind geschützt.
+        app.store_device_profile(6, &DeviceProfile::roland_tr8());
+        assert_eq!(app.device_status, "ROLAND TR-8 IST EIN WERKS-PROFIL");
+        assert!(!presets.exists());
+
+        let mut own = DeviceProfile::roland_tr8();
+        own.name = "meine tr-8".to_owned();
+        own.drum_notes.push(DrumNote::new(56, "cowbell"));
+        app.store_device_profile(6, &own);
+        assert_eq!(app.device_status, "MEINE TR-8 GESICHERT");
+        let stored = crate::presets::load_presets(&presets).expect("Datei");
+        assert_eq!(stored.devices.len(), 1);
+        let chain_profile = app.project.chains[6]
+            .device_profile
+            .clone()
+            .expect("Profil");
+        assert_eq!(chain_profile.label_for(56), Some("COWBELL"));
+
+        // Aus der Bibliothek löschen lässt die Kopie in der Kette stehen.
+        app.remove_device_profile("MEINE TR-8");
+        assert!(
+            crate::presets::load_presets(&presets)
+                .expect("Datei")
+                .devices
+                .is_empty()
+        );
+        assert!(app.project.chains[6].device_profile.is_some());
 
         drop(app);
         let _ = std::fs::remove_file(autosave);

@@ -13,6 +13,11 @@
 - Piano-Roll startet 80 px höher, damit trotz neuer Werkzeugzeile mindestens vier Notenzeilen sichtbar bleiben
 - Arp-Presets: sechs Werks-Presets und eigene Presets für Modus, Oktaven, Rate, Gate und Ratchets; Ein/Aus und Latch bleiben beim Laden unberührt
 - eigene Presets gelten projektübergreifend und liegen in `presets.klaus58.json` neben dem Autosave
+- Geräteprofile für Drumcomputer: eine benannte Notenbelegung pro Drum-Kette bestimmt Zeilen und Namen im Drum-Piano-Roll
+- Werks-Profil ROLAND TR-8 nach der MIDI-Implementierungstabelle 1.10; Open Hi-Hat, Toms, Crash und Ride sind damit im Drum-Piano-Roll erreichbar
+- Belegungen lassen sich im Inspector bearbeiten und als eigene Profile in der Preset-Bibliothek sichern; die Kette speichert eine Kopie im Projekt
+- Noten einer Drumreihe, die nicht im Profil stehen, erscheinen als zusätzliche Zeile `MIDI n`
+- korrigiert: Notenzeilen im Piano-Roll waren durch zu klein angeforderte Touch-Felder rund 70 px statt 50 px hoch; jetzt passen auf derselben Fläche etwa 40 % mehr Zeilen
 
 ## 0.10.0 – Klaus bekommt ein eigenes Uhrwerk
 

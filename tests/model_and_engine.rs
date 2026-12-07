@@ -354,3 +354,28 @@ fn steps_without_condition_deserialize_from_older_projects() {
     let step: Step = serde_json::from_str(json).expect("Step ohne Bedingung");
     assert_eq!(step.condition, None);
 }
+
+#[test]
+fn tr8_profile_matches_the_roland_midi_chart() {
+    use klaus_sequencer_58::model::DeviceProfile;
+    let tr8 = DeviceProfile::roland_tr8();
+    let pitches: Vec<u8> = tr8.drum_notes.iter().map(|note| note.pitch).collect();
+    // TR-8 MIDI Implementation Chart 1.10: BD 36, RS 37, SD 38, HC 39, CH 42,
+    // LT 43, OH 46, MT 47, CC 49, HT 50, RC 51.
+    assert_eq!(pitches, vec![36, 37, 38, 39, 42, 43, 46, 47, 49, 50, 51]);
+    assert_eq!(tr8.label_for(46), Some("OH · OPEN HH"));
+    assert_eq!(tr8.normalized(), tr8);
+}
+
+#[test]
+fn chains_without_device_profile_deserialize_from_older_projects() {
+    let project = Project::demo();
+    let mut value = serde_json::to_value(&project.chains[6]).expect("Kette");
+    value
+        .as_object_mut()
+        .expect("Objekt")
+        .remove("device_profile");
+    let chain: klaus_sequencer_58::model::Chain =
+        serde_json::from_value(value).expect("Kette ohne Profil");
+    assert_eq!(chain.device_profile, None);
+}

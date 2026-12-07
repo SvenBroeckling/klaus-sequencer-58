@@ -3,6 +3,10 @@
 use super::labels::*;
 use super::*;
 
+/// Höhe einer Notenzeile. Entspricht der Touch-Zielgröße des Themes; kleinere
+/// Werte würden vom Theme ohnehin auf 44 px vergrößert und die Zeile verschieben.
+const NOTE_ROW_HEIGHT: f32 = 44.0;
+
 impl KlausApp {
     pub(super) fn piano_roll(&mut self, ctx: &egui::Context) -> (f32, f32) {
         let max_height =
@@ -50,8 +54,8 @@ impl KlausApp {
     pub(super) fn piano_roll_grid(&mut self, ui: &mut egui::Ui, scroll_id: &'static str) -> f32 {
         let lane_kind = self.project.lanes[self.selected_lane].kind;
         let generator_config = &self.project.generation_plan.lane_configs[self.selected_lane];
-        let (base_pitch, row_count) = if lane_kind == LaneKind::Drums {
-            (36, 8_usize)
+        let rows: Vec<(u8, String)> = if lane_kind == LaneKind::Drums {
+            self.drum_rows()
         } else {
             let note_minimum = self.project.lanes[self.selected_lane]
                 .steps
@@ -74,18 +78,28 @@ impl KlausApp {
                 .max(minimum.saturating_add(11))
                 .min(minimum.saturating_add(23))
                 .min(127);
-            (
-                minimum,
-                usize::from(maximum.saturating_sub(minimum) + 1).max(12),
-            )
+            let row_count = usize::from(maximum.saturating_sub(minimum) + 1).max(12);
+            (0..row_count)
+                .map(|row| {
+                    let pitch = minimum.saturating_add(row as u8).min(127);
+                    (pitch, note_name(pitch, lane_kind))
+                })
+                .collect()
         };
-        let cell_width =
-            ((ui.available_width() - 72.0) / STEPS_PER_LANE as f32 - 3.0).clamp(22.0, 44.0);
+        // Drum-Namen wie „OH · OPEN HH“ brauchen eine breitere Namensspalte.
+        let label_width = if lane_kind == LaneKind::Drums {
+            118.0
+        } else {
+            62.0
+        };
+        let cell_width = ((ui.available_width() - label_width - 10.0) / STEPS_PER_LANE as f32
+            - 3.0)
+            .clamp(22.0, 44.0);
         let selection = self.step_selection();
         self.piano_roll_toolbar(ui, lane_kind, selection);
         ui.horizontal(|ui| {
             ui.add_sized(
-                [62.0, 28.0],
+                [label_width, 28.0],
                 egui::Label::new(RichText::new("AUSWAHL").color(theme::MUTED).size(9.0)),
             );
             let extend_by_modifier = ui.input(|input| input.modifiers.shift);
@@ -117,13 +131,13 @@ impl KlausApp {
             .id_salt(scroll_id)
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                for row in (0..row_count).rev() {
-                    let pitch = base_pitch + row as u8;
+                for (pitch, row_label) in rows.iter().rev() {
+                    let pitch = *pitch;
                     ui.horizontal(|ui| {
                         ui.add_sized(
-                            [62.0, 24.0],
+                            [label_width, NOTE_ROW_HEIGHT],
                             egui::Label::new(
-                                RichText::new(note_name(pitch, lane_kind)).color(theme::MUTED),
+                                RichText::new(row_label).color(theme::MUTED).size(11.0),
                             ),
                         );
                         for step_index in 0..STEPS_PER_LANE {
@@ -140,7 +154,7 @@ impl KlausApp {
                                 Color32::from_rgb(20, 27, 30)
                             };
                             let response = ui.add_sized(
-                                [cell_width, 24.0],
+                                [cell_width, NOTE_ROW_HEIGHT],
                                 egui::Button::new("").fill(fill).stroke(if selected {
                                     Stroke::new(1.0_f32, Color32::WHITE)
                                 } else {
@@ -158,6 +172,29 @@ impl KlausApp {
                 }
             });
         rows.inner_rect.height()
+    }
+
+    /// Zeilen des Drum-Piano-Rolls: die Belegung des Geräteprofils der Kette,
+    /// ergänzt um alle Noten, die in der Reihe vorkommen, aber nicht im Profil
+    /// stehen. So bleibt keine gespielte Note unsichtbar.
+    pub(super) fn drum_rows(&self) -> Vec<(u8, String)> {
+        let profile = self
+            .selected_chain_index()
+            .and_then(|index| self.project.chains[index].device_profile.clone())
+            .unwrap_or_else(DeviceProfile::standard);
+        let mut rows: BTreeMap<u8, String> = profile
+            .drum_notes
+            .iter()
+            .map(|note| (note.pitch, note.label.clone()))
+            .collect();
+        for pitch in self.project.lanes[self.selected_lane]
+            .steps
+            .iter()
+            .flat_map(|step| step.notes.iter().map(|note| note.pitch))
+        {
+            rows.entry(pitch).or_insert_with(|| format!("MIDI {pitch}"));
+        }
+        rows.into_iter().collect()
     }
 
     /// Aktuelle Auswahl der gewählten Reihe: vom Anker bis zum gewählten Step.

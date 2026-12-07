@@ -421,6 +421,110 @@ pub struct MidiRoute {
     pub sound: MidiSoundTarget,
 }
 
+/// Eine Zeile im Drum-Piano-Roll: MIDI-Note und ihr Name am Gerät.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrumNote {
+    pub pitch: u8,
+    pub label: String,
+}
+
+impl DrumNote {
+    pub fn new(pitch: u8, label: &str) -> Self {
+        Self {
+            pitch: pitch.min(127),
+            label: label.to_owned(),
+        }
+    }
+}
+
+/// Benanntes Geräteprofil mit der Notenbelegung eines Drumcomputers.
+///
+/// Eine Kette trägt eine Kopie ihres Profils im Projekt, damit ein Projekt
+/// auch ohne die Preset-Bibliothek des eigenen Rechners vollständig bleibt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceProfile {
+    pub name: String,
+    pub drum_notes: Vec<DrumNote>,
+}
+
+impl DeviceProfile {
+    /// Die Belegung, die das Drum-Piano-Roll ohne Profil zeigt.
+    pub fn standard() -> Self {
+        Self {
+            name: "STANDARD".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "KICK"),
+                DrumNote::new(37, "RIM"),
+                DrumNote::new(38, "SNARE"),
+                DrumNote::new(39, "CLAP"),
+                DrumNote::new(40, "SNARE 2"),
+                DrumNote::new(41, "TOM"),
+                DrumNote::new(42, "CLOSED HH"),
+                DrumNote::new(43, "TOM 2"),
+            ],
+        }
+    }
+
+    /// Roland TR-8, laut MIDI-Implementierungstabelle Version 1.10 (2014).
+    pub fn roland_tr8() -> Self {
+        Self {
+            name: "ROLAND TR-8".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "BD · BASS DRUM"),
+                DrumNote::new(37, "RS · RIM SHOT"),
+                DrumNote::new(38, "SD · SNARE"),
+                DrumNote::new(39, "HC · HAND CLAP"),
+                DrumNote::new(42, "CH · CLOSED HH"),
+                DrumNote::new(43, "LT · LOW TOM"),
+                DrumNote::new(46, "OH · OPEN HH"),
+                DrumNote::new(47, "MT · MID TOM"),
+                DrumNote::new(49, "CC · CRASH"),
+                DrumNote::new(50, "HT · HIGH TOM"),
+                DrumNote::new(51, "RC · RIDE"),
+            ],
+        }
+    }
+
+    /// Bereinigt ein Profil: Namen in Großbuchstaben, jede Note nur einmal,
+    /// aufsteigend sortiert, leere Namen werden zu „MIDI n“.
+    pub fn normalized(&self) -> Self {
+        let clean = |text: &str| {
+            text.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_uppercase()
+        };
+        let mut drum_notes: Vec<DrumNote> = Vec::new();
+        for note in &self.drum_notes {
+            let pitch = note.pitch.min(127);
+            if drum_notes.iter().any(|existing| existing.pitch == pitch) {
+                continue;
+            }
+            let label = clean(&note.label);
+            drum_notes.push(DrumNote {
+                pitch,
+                label: if label.is_empty() {
+                    format!("MIDI {pitch}")
+                } else {
+                    label
+                },
+            });
+        }
+        drum_notes.sort_by_key(|note| note.pitch);
+        Self {
+            name: clean(&self.name),
+            drum_notes,
+        }
+    }
+
+    pub fn label_for(&self, pitch: u8) -> Option<&str> {
+        self.drum_notes
+            .iter()
+            .find(|note| note.pitch == pitch)
+            .map(|note| note.label.as_str())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Chain {
     pub id: usize,
@@ -432,6 +536,9 @@ pub struct Chain {
     pub direction: Direction,
     #[serde(default)]
     pub arpeggiator: ArpeggiatorSettings,
+    /// Notenbelegung des angeschlossenen Drumcomputers; `None` = Standard.
+    #[serde(default)]
+    pub device_profile: Option<DeviceProfile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -716,6 +823,7 @@ impl Project {
                 } else {
                     ArpeggiatorSettings::default()
                 },
+                device_profile: None,
             })
             .collect();
 
@@ -1238,6 +1346,7 @@ impl Project {
                 swing: self.global_swing.clamp(0.5, 0.75),
                 direction: Direction::Forward,
                 arpeggiator: ArpeggiatorSettings::default(),
+                device_profile: None,
             });
             next_id += 1;
         }
