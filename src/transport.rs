@@ -6,7 +6,7 @@
 //! Dadurch lässt sich der komplette Ablauf ohne Fenster und Hardware testen und
 //! später in einen eigenen Timing-Thread verlagern.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::engine::PreviewEngine;
 use crate::model::{
@@ -34,14 +34,21 @@ pub enum TransportOutput {
     Panic { offset_seconds: f64 },
     /// Einzelnes MIDI-Realtime-Byte (Clock, Start, Continue, Stop).
     Realtime { status: u8, offset_seconds: f64 },
+    /// CC-Wert einer Automationsspur; `channel` von 1 bis 16.
+    ControlChange {
+        channel: u8,
+        controller: u8,
+        value: u8,
+        offset_seconds: f64,
+    },
 }
 
 impl TransportOutput {
     pub fn offset_seconds(self) -> f64 {
         match self {
-            Self::Panic { offset_seconds } | Self::Realtime { offset_seconds, .. } => {
-                offset_seconds
-            }
+            Self::Panic { offset_seconds }
+            | Self::Realtime { offset_seconds, .. }
+            | Self::ControlChange { offset_seconds, .. } => offset_seconds,
         }
     }
 }
@@ -69,6 +76,8 @@ pub struct Transport {
     outputs: Vec<TransportOutput>,
     /// Zeitpunkt der gerade verarbeiteten Pulsposition innerhalb des Fensters.
     output_offset: f64,
+    /// Zuletzt gesendeter Wert je Automationsspur (nach Spur-ID).
+    automation_sent: BTreeMap<usize, u8>,
 }
 
 impl Default for Transport {
@@ -94,6 +103,7 @@ impl Default for Transport {
             song_transpose: 0,
             outputs: Vec::new(),
             output_offset: 0.0,
+            automation_sent: BTreeMap::new(),
         }
     }
 }
@@ -303,7 +313,33 @@ impl Transport {
         if pulse > starts[index] {
             self.update_song_playback(project, starts[index], pulse);
         }
+        // Jede Automationsspur sofort auf ihren Wert an der Startposition setzen.
+        self.automation_sent.clear();
+        self.emit_automation(project);
         self.engine.start();
+    }
+
+    /// Sendet für jede Automationsspur den Wert an der aktuellen Songposition,
+    /// sofern er sich seit dem letzten Senden geändert hat.
+    fn emit_automation(&mut self, project: &Project) {
+        for lane in &project.automation_lanes {
+            let Some(channel) = project.automation_channel(lane) else {
+                continue;
+            };
+            let Some(value) = lane.value_at(self.pulses) else {
+                continue;
+            };
+            if self.automation_sent.get(&lane.id) == Some(&value) {
+                continue;
+            }
+            self.automation_sent.insert(lane.id, value);
+            self.outputs.push(TransportOutput::ControlChange {
+                channel,
+                controller: lane.controller,
+                value,
+                offset_seconds: self.output_offset,
+            });
+        }
     }
 
     fn apply_scene_timeline_entry(&mut self, project: &mut Project, entry_index: usize) {
@@ -590,6 +626,9 @@ impl Transport {
         let previous = self.pulses;
         self.pulses = self.pulses.wrapping_add(1);
         self.process_pulse_window(project, previous);
+        if self.song_playback_active {
+            self.emit_automation(project);
+        }
         self.engine.playing
     }
 
@@ -629,6 +668,7 @@ impl Transport {
         self.pulses = 0;
         self.clock_accumulator = 0.0;
         self.external_clock_pulses = 0;
+        self.automation_sent.clear();
     }
 }
 
@@ -670,6 +710,7 @@ mod tests {
             .map(|output| match output {
                 TransportOutput::Realtime { status, .. } => *status,
                 TransportOutput::Panic { .. } => 0,
+                TransportOutput::ControlChange { .. } => 0xB0,
             })
             .collect()
     }
@@ -1005,6 +1046,71 @@ mod tests {
         // Hinter dem Songende wird auf den letzten Puls begrenzt.
         transport.start_song_playback_at(&mut project, 10_000);
         assert_eq!(transport.pulses, project.song_length_pulses() - 1);
+    }
+
+    fn cc_values(outputs: &[TransportOutput]) -> Vec<(u8, f64)> {
+        outputs
+            .iter()
+            .filter_map(|output| match output {
+                TransportOutput::ControlChange {
+                    value,
+                    offset_seconds,
+                    ..
+                } => Some((*value, *offset_seconds)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn song_automation_sends_changed_values_on_their_pulse() {
+        let mut project = project(MidiClockMode::Internal);
+        let scene_id = project.scenes[0].id;
+        let clip = project.add_song_clip(SongClipSource::Scene { scene_id });
+        project.song_clips[clip].bars = 4;
+        let chain_id = project.chains[0].id;
+        let lane = project.add_automation_lane(chain_id, 74);
+        project.automation_lanes[lane].set_point(0, 0);
+        project.automation_lanes[lane].set_point(96, 96);
+        let mut transport = Transport::default();
+
+        transport.start_song_playback(&mut project);
+        assert_eq!(cc_values(&transport.take_outputs()), vec![(0, 0.0)]);
+
+        // Ein Viertel (24 Pulse, 0,5 s): Werte 1 bis 24, je auf ihrem Puls.
+        transport.advance_clock(&mut project, 0.5);
+        let values = cc_values(&transport.take_outputs());
+        assert_eq!(values.len(), 24);
+        for (index, (value, offset)) in values.iter().enumerate() {
+            assert_eq!(usize::from(*value), index + 1);
+            assert!((offset - (index + 1) as f64 / 48.0).abs() < 1e-9);
+        }
+
+        // Nach dem letzten Punkt ändert sich nichts mehr: keine weiteren CCs.
+        transport.advance_clock(&mut project, 2.0);
+        let after: Vec<u8> = cc_values(&transport.take_outputs())
+            .into_iter()
+            .map(|(value, _)| value)
+            .collect();
+        assert_eq!(after.last(), Some(&96));
+        transport.advance_clock(&mut project, 1.0);
+        assert!(cc_values(&transport.take_outputs()).is_empty());
+
+        // Start mitten im Song setzt sofort den Wert an dieser Stelle.
+        transport.start_song_playback_at(&mut project, 48);
+        assert_eq!(cc_values(&transport.take_outputs()), vec![(48, 0.0)]);
+    }
+
+    #[test]
+    fn automation_is_silent_outside_song_playback() {
+        let mut project = project(MidiClockMode::Internal);
+        let lane = project.add_automation_lane(project.chains[0].id, 1);
+        project.automation_lanes[lane].set_point(0, 0);
+        project.automation_lanes[lane].set_point(96, 127);
+        let mut transport = Transport::default();
+        transport.toggle_transport(&mut project);
+        transport.advance_clock(&mut project, 1.0);
+        assert!(cc_values(&transport.take_outputs()).is_empty());
     }
 
     #[test]

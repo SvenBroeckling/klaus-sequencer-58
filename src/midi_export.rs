@@ -223,6 +223,30 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
         }
         clip_start += clip_ticks;
     }
+    // CC-Automation dieser Kette: ein Ereignis bei jeder Wertänderung, auf
+    // denselben Pulsen wie in der Live-Wiedergabe (1 Puls = 20 Ticks).
+    let chain_id = project.chains[chain_index].id;
+    for lane in project
+        .automation_lanes
+        .iter()
+        .filter(|lane| lane.chain_id == chain_id)
+    {
+        let mut last = None;
+        for pulse in 0..project.song_length_pulses() {
+            let Some(value) = lane.value_at(pulse) else {
+                break;
+            };
+            if last == Some(value) {
+                continue;
+            }
+            last = Some(value);
+            events.push(Event {
+                tick: pulse * 20,
+                order: 0,
+                data: vec![0xB0 | channel, lane.controller.min(127), value],
+            });
+        }
+    }
     events.sort_by_key(|event| (event.tick, event.order));
     encode_track(events, clip_start)
 }
@@ -438,6 +462,53 @@ mod tests {
             .collect();
         assert_eq!(conditioned, vec![0, 3840]);
         assert_eq!(notes.iter().filter(|(_, pitch)| *pitch == 62).count(), 4);
+    }
+
+    #[test]
+    fn automation_is_exported_as_control_changes_on_their_ticks() {
+        let mut project = Project::demo();
+        let scene_id = project.scenes[0].id;
+        let clip = project.add_song_clip(SongClipSource::Scene { scene_id });
+        project.song_clips[clip].bars = 2;
+        let lane = project.add_automation_lane(project.chains[1].id, 71);
+        project.automation_lanes[lane].set_point(0, 10);
+        project.automation_lanes[lane].set_point(24, 13);
+        project.automation_lanes[lane].set_point(96, 13);
+
+        let track = super::render_chain(&project, 1).expect("Spur");
+        let mut index = 0;
+        let mut tick = 0;
+        let mut ccs = Vec::new();
+        while index < track.len() {
+            let mut delta = 0u64;
+            loop {
+                let byte = track[index];
+                index += 1;
+                delta = (delta << 7) | u64::from(byte & 0x7F);
+                if byte & 0x80 == 0 {
+                    break;
+                }
+            }
+            tick += delta;
+            let status = track[index];
+            if status == 0xFF {
+                let length = usize::from(track[index + 2]);
+                index += 3 + length;
+            } else if matches!(status & 0xF0, 0xC0 | 0xD0) {
+                index += 2;
+            } else {
+                if status & 0xF0 == 0xB0 && track[index + 1] == 71 {
+                    ccs.push((tick, track[index + 2]));
+                }
+                index += 3;
+            }
+        }
+        // 10 → 13 über 24 Pulse: Änderungen bei Puls 0, 4, 12, 20 (gerundet).
+        let values: Vec<u8> = ccs.iter().map(|(_, value)| *value).collect();
+        assert_eq!(values, vec![10, 11, 12, 13]);
+        assert_eq!(ccs[0].0, 0);
+        assert!(ccs.iter().all(|(tick, _)| tick % 20 == 0), "{ccs:?}");
+        assert!(ccs.last().is_some_and(|(tick, _)| *tick <= 24 * 20));
     }
 
     #[test]

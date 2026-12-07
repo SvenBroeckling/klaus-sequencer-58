@@ -22,6 +22,32 @@ impl KlausApp {
             .collect();
         let clips = self.project.song_clips.clone();
         let markers = self.project.song_markers.clone();
+        let lanes = self.project.automation_lanes.clone();
+        let lane_labels: Vec<String> = lanes
+            .iter()
+            .map(|lane| {
+                let chain = self
+                    .project
+                    .chains
+                    .iter()
+                    .find(|chain| chain.id == lane.chain_id)
+                    .map_or("KETTE FEHLT".to_owned(), |chain| chain.name.clone());
+                match controller_name(lane.controller) {
+                    Some(name) => format!("CC {} · {name} · {chain}", lane.controller),
+                    None => format!("CC {} · {chain}", lane.controller),
+                }
+            })
+            .collect();
+        let chain_choices: Vec<(usize, String)> = self
+            .project
+            .chains
+            .iter()
+            .map(|chain| (chain.id, chain.name.clone()))
+            .collect();
+        let mut automation_hit = TimelineHit::default();
+        let mut add_lane = false;
+        let mut remove_lane = false;
+        let mut remove_point = false;
         let mut selected_marker = self.selected_song_marker;
         let mut zoom_action = None;
         let mut fit_width = 0.0;
@@ -185,6 +211,11 @@ impl KlausApp {
                             .then_some(self.transport.pulses),
                         selected_clip: select_clip,
                         selected_marker,
+                        lanes: &lanes,
+                        lane_labels: &lane_labels,
+                        selected_lane: self.selected_automation_lane,
+                        selected_point: self.selected_automation_point,
+                        dragging: self.automation_drag,
                     };
                     let mut timeline_width = 0.0;
                     egui::ScrollArea::horizontal()
@@ -192,6 +223,7 @@ impl KlausApp {
                         .show(&mut columns[1], |ui| {
                             timeline_width = ui.available_width();
                             let hit = song_timeline(ui, &view);
+                            automation_hit = hit;
                             if let Some(bar) = hit.bar {
                                 self.composer_cursor_bar = bar;
                             }
@@ -246,6 +278,78 @@ impl KlausApp {
                             }
                         });
                     }
+
+                    columns[1].horizontal_wrapped(|ui| {
+                        ui.label(RichText::new("AUTOMATION").color(theme::VIOLET));
+                        if ui
+                            .add(egui::Button::new("SPUR +").min_size(egui::vec2(0.0, 32.0)))
+                            .clicked()
+                        {
+                            add_lane = true;
+                        }
+                        let selected = self
+                            .selected_automation_lane
+                            .filter(|index| *index < self.project.automation_lanes.len());
+                        if let Some(index) = selected {
+                            let lane = &mut self.project.automation_lanes[index];
+                            ui.label("KETTE");
+                            egui::ComboBox::from_id_salt("automation_chain")
+                                .selected_text(
+                                    chain_choices
+                                        .iter()
+                                        .find(|(id, _)| *id == lane.chain_id)
+                                        .map_or("KETTE FEHLT", |(_, name)| name.as_str()),
+                                )
+                                .show_ui(ui, |ui| {
+                                    for (id, name) in &chain_choices {
+                                        ui.selectable_value(&mut lane.chain_id, *id, name);
+                                    }
+                                });
+                            ui.label("CC");
+                            ui.add(egui::DragValue::new(&mut lane.controller).range(0..=127));
+                            if let Some(name) = controller_name(lane.controller) {
+                                ui.label(RichText::new(name).color(theme::MUTED).size(10.0));
+                            }
+                            if let Some(point_index) = self.selected_automation_point
+                                && let Some(point) = lane.points.get_mut(point_index)
+                            {
+                                ui.separator();
+                                ui.label(
+                                    RichText::new(super::labels::performance_position_label(
+                                        point.pulse,
+                                    ))
+                                    .color(theme::ACID)
+                                    .size(10.0),
+                                );
+                                ui.label("WERT");
+                                ui.add(egui::DragValue::new(&mut point.value).range(0..=127));
+                                if ui
+                                    .add(
+                                        egui::Button::new("PUNKT LÖSCHEN")
+                                            .min_size(egui::vec2(0.0, 32.0)),
+                                    )
+                                    .clicked()
+                                {
+                                    remove_point = true;
+                                }
+                            }
+                            if ui
+                                .add(
+                                    egui::Button::new("SPUR LÖSCHEN")
+                                        .min_size(egui::vec2(0.0, 32.0)),
+                                )
+                                .clicked()
+                            {
+                                remove_lane = true;
+                            }
+                        } else if !lanes.is_empty() {
+                            ui.label(
+                                RichText::new("SPUR ANTIPPEN ZUM BEARBEITEN")
+                                    .color(theme::MUTED)
+                                    .size(10.0),
+                            );
+                        }
+                    });
 
                     columns[1].separator();
                     if let Some(index) = select_clip
@@ -331,6 +435,7 @@ impl KlausApp {
             self.project.song_markers.remove(index);
             self.selected_song_marker = None;
         }
+        self.apply_automation_hit(automation_hit, add_lane, remove_lane, remove_point);
         if let Some(bar) = play_from_bar {
             self.start_song_playback_at(u64::from(bar) * 96);
         }
@@ -386,6 +491,75 @@ impl KlausApp {
     }
 }
 
+impl KlausApp {
+    /// Setzt Eingaben aus der Zeitleiste und der Automations-Steuerzeile um.
+    pub(super) fn apply_automation_hit(
+        &mut self,
+        hit: TimelineHit,
+        add_lane: bool,
+        remove_lane: bool,
+        remove_point: bool,
+    ) {
+        if add_lane {
+            let chain_id = self
+                .selected_chain_index()
+                .and_then(|index| self.project.chains.get(index))
+                .or_else(|| self.project.chains.first())
+                .map_or(0, |chain| chain.id);
+            let index = self.project.add_automation_lane(chain_id, 74);
+            self.selected_automation_lane = Some(index);
+            self.selected_automation_point = None;
+        }
+        if let Some(lane) = hit.lane {
+            if self.selected_automation_lane != Some(lane) {
+                self.selected_automation_point = None;
+            }
+            self.selected_automation_lane = Some(lane);
+        }
+        if let Some((lane, pulse, value)) = hit.add_point
+            && let Some(automation) = self.project.automation_lanes.get_mut(lane)
+        {
+            self.selected_automation_point = Some(automation.set_point(pulse, value));
+        }
+        if let Some((_, point)) = hit.select_point {
+            self.selected_automation_point = Some(point);
+        }
+        if let Some((lane, point)) = hit.drag_begin {
+            self.automation_drag = Some((lane, point));
+            self.selected_automation_point = Some(point);
+        }
+        if let Some((lane, point, pulse, value)) = hit.move_point
+            && let Some(automation) = self.project.automation_lanes.get_mut(lane)
+            && let Some(moved) = automation.move_point(point, pulse, value)
+        {
+            self.automation_drag = Some((lane, moved));
+            self.selected_automation_point = Some(moved);
+        }
+        if hit.drag_end {
+            self.automation_drag = None;
+        }
+        if remove_point
+            && let (Some(lane), Some(point)) = (
+                self.selected_automation_lane,
+                self.selected_automation_point,
+            )
+            && let Some(automation) = self.project.automation_lanes.get_mut(lane)
+            && automation.remove_point(point)
+        {
+            self.selected_automation_point = None;
+        }
+        if remove_lane
+            && let Some(lane) = self.selected_automation_lane
+            && lane < self.project.automation_lanes.len()
+        {
+            self.project.automation_lanes.remove(lane);
+            self.selected_automation_lane = None;
+            self.selected_automation_point = None;
+            self.automation_drag = None;
+        }
+    }
+}
+
 pub(super) const MIN_ZOOM: f32 = 4.0;
 pub(super) const MAX_ZOOM: f32 = 96.0;
 pub(super) const DEFAULT_ZOOM: f32 = 24.0;
@@ -412,6 +586,13 @@ pub(super) struct TimelineView<'a> {
     pub playhead_pulse: Option<u64>,
     pub selected_clip: Option<usize>,
     pub selected_marker: Option<usize>,
+    pub lanes: &'a [AutomationLane],
+    /// Beschriftung je Spur, etwa „CC 74 · CUTOFF · BASS“.
+    pub lane_labels: &'a [String],
+    pub selected_lane: Option<usize>,
+    pub selected_point: Option<usize>,
+    /// Gerade gezogener Punkt (Spur, Punkt).
+    pub dragging: Option<(usize, usize)>,
 }
 
 /// Was in der Zeitleiste angetippt wurde.
@@ -420,7 +601,24 @@ pub(super) struct TimelineHit {
     pub bar: Option<u32>,
     pub clip: Option<usize>,
     pub marker: Option<usize>,
+    /// Angetippte Automationsspur.
+    pub lane: Option<usize>,
+    /// Neuer Punkt (Spur, Puls, Wert) nach einem Tipp auf freie Fläche.
+    pub add_point: Option<(usize, u64, u8)>,
+    /// Angetippter vorhandener Punkt (Spur, Punkt).
+    pub select_point: Option<(usize, usize)>,
+    /// Ziehen eines Punkts beginnt (Spur, Punkt).
+    pub drag_begin: Option<(usize, usize)>,
+    /// Neue Lage des gezogenen Punkts (Spur, Punkt, Puls, Wert).
+    pub move_point: Option<(usize, usize, u64, u8)>,
+    pub drag_end: bool,
 }
+
+/// Automationspunkte rasten auf Sechzehntel ein (6 Pulse).
+pub(super) const AUTOMATION_SNAP: u64 = 6;
+const LANE_HEIGHT: f32 = 64.0;
+/// Wie nah ein Tipp an einem Punkt liegen muss, um ihn zu treffen.
+const POINT_GRAB: f32 = 12.0;
 
 /// Abstand der beschrifteten Takte: so groß, dass Zahlen sich nicht berühren.
 pub(super) fn ruler_step(zoom: f32) -> u32 {
@@ -442,7 +640,10 @@ pub(super) fn song_timeline(ui: &mut egui::Ui, view: &TimelineView<'_>) -> Timel
     let bars = (pulses.div_ceil(96) as u32).max(last_marker).max(1) + 1;
     let zoom = view.zoom.clamp(MIN_ZOOM, MAX_ZOOM);
     let width = (bars as f32 * zoom + 2.0 * TIMELINE_PADDING).max(ui.available_width());
-    let height = RULER_HEIGHT + MARKER_HEIGHT + CLIP_HEIGHT + 2.0 * ROW_GAP;
+    let lanes_height = view.lanes.len() as f32 * (LANE_HEIGHT + ROW_GAP);
+    let height = RULER_HEIGHT + MARKER_HEIGHT + CLIP_HEIGHT + 2.0 * ROW_GAP + lanes_height;
+    // Die Zeitleiste selbst reagiert nur auf Tipps, damit sie per Wischen
+    // scrollbar bleibt; Ziehen gibt es nur in den Automationsspuren.
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
     let painter = ui.painter_at(rect);
     let x = |bar: f32| rect.left() + TIMELINE_PADDING + bar * zoom;
@@ -562,12 +763,72 @@ pub(super) fn song_timeline(ui: &mut egui::Ui, view: &TimelineView<'_>) -> Timel
         marker_rects.push(flag);
     }
 
+    // Automationsspuren unter den Clips
+    let lane_rects: Vec<egui::Rect> = (0..view.lanes.len())
+        .map(|index| {
+            egui::Rect::from_min_size(
+                egui::pos2(
+                    rect.left(),
+                    clip_row.bottom() + ROW_GAP + index as f32 * (LANE_HEIGHT + ROW_GAP),
+                ),
+                egui::vec2(width, LANE_HEIGHT),
+            )
+        })
+        .collect();
+    let value_y = |lane_rect: &egui::Rect, value: u8| {
+        lane_rect.bottom() - 4.0 - f32::from(value) / 127.0 * (LANE_HEIGHT - 8.0)
+    };
+    for (index, lane) in view.lanes.iter().enumerate() {
+        let lane_rect = lane_rects[index];
+        let selected = view.selected_lane == Some(index);
+        painter.rect_filled(
+            lane_rect,
+            3.0,
+            if selected {
+                theme::VIOLET.gamma_multiply(0.18)
+            } else {
+                Color32::from_rgb(16, 22, 27)
+            },
+        );
+        let points: Vec<egui::Pos2> = lane
+            .points
+            .iter()
+            .map(|point| {
+                egui::pos2(
+                    x(point.pulse as f32 / 96.0),
+                    value_y(&lane_rect, point.value),
+                )
+            })
+            .collect();
+        if let (Some(first), Some(last)) = (points.first(), points.last()) {
+            let mut line = vec![egui::pos2(lane_rect.left(), first.y)];
+            line.extend(points.iter().copied());
+            line.push(egui::pos2(lane_rect.right(), last.y));
+            painter.add(egui::Shape::line(line, Stroke::new(2.0_f32, theme::VIOLET)));
+        }
+        for (point_index, point) in points.iter().enumerate() {
+            let active = selected && view.selected_point == Some(point_index);
+            painter.circle_filled(
+                *point,
+                if active { 7.0 } else { 5.0 },
+                if active { theme::ACID } else { theme::VIOLET },
+            );
+        }
+        painter.text(
+            lane_rect.left_top() + egui::vec2(TIMELINE_PADDING, 4.0),
+            egui::Align2::LEFT_TOP,
+            view.lane_labels.get(index).map_or("", String::as_str),
+            egui::FontId::proportional(10.0),
+            theme::MUTED,
+        );
+    }
+
     // Cursor und Abspielposition
     let cursor = x(view.cursor_bar as f32);
     painter.line_segment(
         [
             egui::pos2(cursor, ruler.top()),
-            egui::pos2(cursor, clip_row.bottom()),
+            egui::pos2(cursor, rect.bottom()),
         ],
         Stroke::new(1.5_f32, theme::ACID),
     );
@@ -576,13 +837,84 @@ pub(super) fn song_timeline(ui: &mut egui::Ui, view: &TimelineView<'_>) -> Timel
         painter.line_segment(
             [
                 egui::pos2(playhead, ruler.top()),
-                egui::pos2(playhead, clip_row.bottom()),
+                egui::pos2(playhead, rect.bottom()),
             ],
             Stroke::new(2.0_f32, Color32::WHITE),
         );
     }
 
+    // Position in einer Spur → (Puls auf Sechzehntel gerastet, Wert)
+    let to_point = |lane_rect: &egui::Rect, pos: egui::Pos2| {
+        let bars = ((pos.x - rect.left() - TIMELINE_PADDING) / zoom).max(0.0);
+        let pulse = ((bars * 96.0 / AUTOMATION_SNAP as f32).round() as u64) * AUTOMATION_SNAP;
+        let value = ((lane_rect.bottom() - 4.0 - pos.y) / (LANE_HEIGHT - 8.0) * 127.0)
+            .round()
+            .clamp(0.0, 127.0) as u8;
+        (pulse, value)
+    };
+    let nearest_point = |lane: usize, pos: egui::Pos2| {
+        let lane_rect = lane_rects[lane];
+        view.lanes[lane]
+            .points
+            .iter()
+            .enumerate()
+            .map(|(index, point)| {
+                let center = egui::pos2(
+                    x(point.pulse as f32 / 96.0),
+                    value_y(&lane_rect, point.value),
+                );
+                (index, center.distance(pos))
+            })
+            .filter(|(_, distance)| *distance <= POINT_GRAB)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(index, _)| index)
+    };
+
     let mut hit = TimelineHit::default();
+    for (lane, lane_rect) in lane_rects.iter().enumerate() {
+        let lane_response = ui.interact(
+            *lane_rect,
+            ui.id().with(("automation_lane", lane)),
+            Sense::click_and_drag(),
+        );
+        // Der Punkt wird dort gesucht, wo Finger oder Maus aufgesetzt haben:
+        // egui meldet das Ziehen erst nach ein paar Pixeln Bewegung.
+        if lane_response.drag_started()
+            && let Some(pos) = ui
+                .input(|input| input.pointer.press_origin())
+                .or_else(|| lane_response.interact_pointer_pos())
+            && let Some(point) = nearest_point(lane, pos)
+        {
+            hit.drag_begin = Some((lane, point));
+            hit.lane = Some(lane);
+        }
+        if let Some((dragged_lane, point)) = view.dragging
+            && dragged_lane == lane
+        {
+            if lane_response.dragged()
+                && let Some(pos) = lane_response.interact_pointer_pos()
+            {
+                let (pulse, value) = to_point(lane_rect, pos);
+                hit.move_point = Some((lane, point, pulse, value));
+            }
+            if lane_response.drag_stopped() {
+                hit.drag_end = true;
+            }
+        }
+        if lane_response.clicked()
+            && let Some(pos) = lane_response.interact_pointer_pos()
+        {
+            hit.lane = Some(lane);
+            match nearest_point(lane, pos) {
+                Some(point) => hit.select_point = Some((lane, point)),
+                None => {
+                    let (pulse, value) = to_point(lane_rect, pos);
+                    hit.add_point = Some((lane, pulse, value));
+                }
+            }
+            return hit;
+        }
+    }
     if response.clicked()
         && let Some(pos) = response.interact_pointer_pos()
     {

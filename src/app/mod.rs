@@ -10,14 +10,14 @@ use crate::engine::next_timed_index;
 use crate::generator::{GenerationMode, generate_lane};
 use crate::midi::{
     MidiEvent, MidiInputEvent, MidiInputMessage, MidiInputService, MidiService, MidiStatus,
-    NoteInput, decode_note, note_off, note_on, sound_selection_messages,
+    NoteInput, control_change, decode_note, note_off, note_on, sound_selection_messages,
 };
 use crate::midi_export::export_song;
 use crate::model::{
-    ArpMode, ClipTransition, DeviceProfile, Direction, DrumNote, GeneratorRole,
+    ArpMode, AutomationLane, ClipTransition, DeviceProfile, Direction, DrumNote, GeneratorRole,
     LaneGeneratorConfig, LaneKind, MidiClockMode, MusicalScale, NoteEvent, PerformanceAction,
     PerformanceEvent, PerformanceLoop, Project, STEPS_PER_LANE, SceneLaunchQuantization, SongClip,
-    SongClipSource, SongMarker, Step, StepDivision, StepState, TrigCondition,
+    SongClipSource, SongMarker, Step, StepDivision, StepState, TrigCondition, controller_name,
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
 use crate::presets::{ArpPreset, PresetLibrary, default_preset_path, load_presets, save_presets};
@@ -143,6 +143,10 @@ pub struct KlausApp {
     composer_zoom: f32,
     /// Zuletzt angetippter Takt; Ziel für neue Marker und „AB CURSOR“.
     composer_cursor_bar: u32,
+    selected_automation_lane: Option<usize>,
+    selected_automation_point: Option<usize>,
+    /// Gerade gezogener Automationspunkt (Spur, Punkt).
+    automation_drag: Option<(usize, usize)>,
 }
 
 impl KlausApp {
@@ -360,6 +364,9 @@ impl KlausApp {
             selected_song_marker: None,
             composer_zoom: composer::DEFAULT_ZOOM,
             composer_cursor_bar: 0,
+            selected_automation_lane: None,
+            selected_automation_point: None,
+            automation_drag: None,
         }
     }
 }
@@ -1205,6 +1212,94 @@ mod tests {
         frame(&ctx, &mut app, vec![click(false)]);
         assert_eq!(app.selected_song_clip, Some(1));
         assert_eq!(app.composer_cursor_bar, 8);
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn automation_points_are_added_by_tapping_and_moved_by_dragging() {
+        use eframe::egui::{Event, PointerButton, Pos2, RawInput, Rect, epaint::Shape, vec2};
+        let (ctx, mut app, autosave) = test_app("automation-ui");
+        let scene_id = app.project.scenes[0].id;
+        app.project.song_clips.clear();
+        let clip = app
+            .project
+            .add_song_clip(crate::model::SongClipSource::Scene { scene_id });
+        app.project.song_clips[clip].bars = 8;
+        app.selected_lane = 0;
+        app.apply_automation_hit(super::composer::TimelineHit::default(), true, false, false);
+        assert_eq!(app.project.automation_lanes.len(), 1);
+        assert_eq!(app.project.automation_lanes[0].controller, 74);
+        app.composer_open = true;
+
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0));
+        let frame = |app: &mut super::KlausApp, events: Vec<Event>| {
+            let mut label = None;
+            let output = ctx.run(
+                RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.composer_window(ctx),
+            );
+            for shape in output.shapes {
+                if let Shape::Text(text) = shape.shape
+                    && text.galley.text().starts_with("CC 74 · CUTOFF")
+                {
+                    label = Some(text.pos);
+                }
+            }
+            label
+        };
+        let mut label = None;
+        for _ in 0..3 {
+            label = frame(&mut app, Vec::new());
+        }
+        // Spurrechteck aus der Lage seiner Beschriftung (8 px / 4 px Innenabstand).
+        let label = label.expect("Spurbeschriftung");
+        let zoom = app.composer_zoom;
+        let left = label.x - 8.0;
+        let bottom = label.y - 4.0 + 64.0;
+        let at = |bar: f32, value: f32| {
+            Pos2::new(left + 8.0 + bar * zoom, bottom - 4.0 - value / 127.0 * 56.0)
+        };
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+
+        // Tipp bei Takt 3 auf halber Höhe: neuer Punkt, auf Sechzehntel gerastet.
+        let tap = at(2.0, 64.0);
+        frame(&mut app, vec![Event::PointerMoved(tap)]);
+        frame(&mut app, vec![button(tap, true)]);
+        frame(&mut app, vec![button(tap, false)]);
+        let point = app.project.automation_lanes[0].points[0];
+        assert_eq!(point.pulse, 192);
+        assert!((i16::from(point.value) - 64).abs() <= 1, "{point:?}");
+        assert_eq!(app.selected_automation_point, Some(0));
+
+        // Punkt auf Takt 5 ganz nach oben ziehen.
+        let target = at(4.0, 127.0);
+        frame(&mut app, vec![Event::PointerMoved(tap)]);
+        frame(&mut app, vec![button(tap, true)]);
+        for step in 1..=4 {
+            let t = step as f32 / 4.0;
+            frame(
+                &mut app,
+                vec![Event::PointerMoved(tap + (target - tap) * t)],
+            );
+        }
+        frame(&mut app, vec![button(target, false)]);
+        frame(&mut app, Vec::new());
+        let points = &app.project.automation_lanes[0].points;
+        assert_eq!(points.len(), 1, "{points:?}");
+        assert_eq!(points[0].pulse, 4 * 96);
+        assert_eq!(points[0].value, 127);
+        assert_eq!(app.automation_drag, None);
 
         drop(app);
         let _ = std::fs::remove_file(autosave);

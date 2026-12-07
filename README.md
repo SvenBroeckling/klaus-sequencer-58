@@ -357,6 +357,14 @@ Der Fahrplan ist eine zeitproportionale Zeitleiste: Ein Clip ist genau so breit,
 
 Ein Tipp in die Zeitleiste setzt den grünen Cursor auf einen Takt und wählt den Clip darunter. **MARKER +** setzt dort einen benannten Abschnittsmarker, etwa für Intro, Break oder Drop; ein Marker auf demselben Takt wird umbenannt statt verdoppelt. Ein angetippter Marker lässt sich umbenennen, verschieben und löschen. **AB CURSOR** und **AB MARKER** starten die Songwiedergabe an dieser Stelle: Der Clip dort wird aktiviert, Ereignisse eines Takes bis zu diesem Punkt werden nachgeholt, und die Ketten beginnen wie bei jedem Start an ihrem ersten Step. Marker werden mit dem Projekt gespeichert.
 
+### CC-Automation
+
+Unter der Clip-Spur liegen beliebig viele Automationsspuren. Jede steuert eine CC-Nummer auf dem MIDI-Kanal einer Kette, etwa CC 74 für den Cutoff der Bass-Kette oder CC 91 für den Hall der Fläche. **SPUR +** legt eine Spur für die gerade gewählte Kette mit CC 74 an; Kette und CC-Nummer lassen sich danach ändern, gebräuchliche Nummern zeigen ihren Namen.
+
+Ein Tipp auf freie Fläche einer Spur setzt einen Punkt, gerastet auf Sechzehntel; die Höhe bestimmt den Wert von 0 bis 127. Punkte lassen sich ziehen, ein angetippter Punkt zeigt Position und Wert zum genauen Einstellen und kann gelöscht werden. Zwischen den Punkten verläuft die Kurve linear, vor dem ersten und nach dem letzten Punkt gilt dessen Wert. Gezogen wird nur in den Spuren; Lineal und Clips bleiben per Wischen scrollbar.
+
+Während der Songwiedergabe prüft Klaus die Kurven auf jedem der 24 Pulse pro Viertel und sendet ein CC nur, wenn sich der Wert ändert, zeitgenau über den Sequencer-Thread. Beim Start, auch ab Cursor oder Marker, erhält jedes Ziel sofort den Wert an dieser Stelle. Der MIDI-Export schreibt dieselben Werte auf denselben Pulsen in die Spur der jeweiligen Kette.
+
 ## MIDI-Export
 
 **MIDI EXPORT** im Composer erzeugt ein Standard MIDI File **Type 1** mit 480 PPQ. Die Datei enthält eine Tempo-/Taktspur und eine separate Spur pro Kette. Dadurch lässt sie sich in üblichen DAWs und Hardware-Sequencern strukturiert weiterverwenden.
@@ -520,7 +528,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Szenen | Duplizieren/Löschen/Timeline ✅ | komfortablere Abschnittsauswahl | szenenübergreifende Dramaturgie |
 | Live-Skips | ✅ | grafische Automation | Modulationsspuren |
 | Performance Capture | mehrere Takes/Loopblöcke ✅ | Kopieren/Einfügen, Zoom | erweiterte Automation |
-| Composer/Songmodus | Zeitleiste mit Zoom, Marker, Start ab Marker ✅ | CC-Automationsspuren (v0.12) | Abschnitte als Einheit verschieben |
+| Composer/Songmodus | Zeitleiste mit Zoom, Marker, Start ab Marker, CC-Automation ✅ | Kurvenformen (exponentiell, Stufen) | Abschnitte als Einheit verschieben |
 | MIDI-Export | Type 1 ✅ | Exportvarianten | Import |
 | Projektdateien/Undo | ✅ | Projektbrowser | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
