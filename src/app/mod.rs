@@ -869,7 +869,7 @@ mod tests {
         };
         let mut song = crate::model::Project::demo();
         song.title = "Orbit".to_owned();
-        let path = dir.join("Orbit.klaus58.json");
+        let path = dir.join("Orbit.klaus58");
         crate::persistence::save_project_atomic(&song, &path).unwrap();
 
         // Unverändertes Projekt: Browser zeigt die Karte, Antippen öffnet.
@@ -932,15 +932,15 @@ mod tests {
     fn project_file_names_are_safe() {
         assert_eq!(
             super::project_io::project_file_name("Night Drive"),
-            "Night Drive.klaus58.json"
+            "Night Drive.klaus58"
         );
         assert_eq!(
             super::project_io::project_file_name("A/B: Rock & Roll?"),
-            "AB Rock Roll.klaus58.json"
+            "AB Rock Roll.klaus58"
         );
         assert_eq!(
             super::project_io::project_file_name("  "),
-            "Projekt.klaus58.json"
+            "Projekt.klaus58"
         );
     }
 
