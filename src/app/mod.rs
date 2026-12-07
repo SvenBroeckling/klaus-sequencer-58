@@ -14,10 +14,11 @@ use crate::midi::{
 };
 use crate::midi_export::{ExportLayout, export_song_as};
 use crate::model::{
-    ArpMode, AutomationLane, ClipTransition, DeviceProfile, Direction, DrumNote, GeneratorRole,
-    LaneGeneratorConfig, LaneKind, MidiClockMode, MusicalScale, NoteEvent, PerformanceAction,
-    PerformanceEvent, PerformanceLoop, Project, STEPS_PER_LANE, SceneLaunchQuantization, SongClip,
-    SongClipSource, SongMarker, Step, StepDivision, StepState, TrigCondition, controller_name,
+    ArpMode, AutomationLane, Chain, ClipTransition, DeviceProfile, Direction, DrumNote,
+    GeneratorRole, LaneGeneratorConfig, LaneKind, MidiClockMode, MusicalScale, NoteEvent,
+    PerformanceAction, PerformanceEvent, PerformanceLoop, Project, STEPS_PER_LANE,
+    SceneLaunchQuantization, SongClip, SongClipSource, SongMarker, Step, StepDivision, StepState,
+    TrigCondition, controller_name,
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
 use crate::presets::{ArpPreset, PresetLibrary, default_preset_path, load_presets, save_presets};
@@ -30,6 +31,7 @@ use crate::transport::{Transport, TransportOutput};
 mod about;
 mod composer;
 mod generator_window;
+mod import_window;
 mod inspector;
 mod labels;
 mod matrix;
@@ -158,6 +160,8 @@ pub struct KlausApp {
     performance_zoom: Option<f32>,
     /// Spuraufteilung beim MIDI-Export (Sitzungszustand).
     export_layout: ExportLayout,
+    /// Offener MIDI-Importdialog.
+    midi_import: Option<import_window::MidiImportDialog>,
 }
 
 impl KlausApp {
@@ -384,6 +388,7 @@ impl KlausApp {
             take_clipboard: None,
             performance_zoom: None,
             export_layout: ExportLayout::default(),
+            midi_import: None,
         }
     }
 }
@@ -503,6 +508,7 @@ impl KlausApp {
         self.piano_roll_window(ctx);
         self.generator_window(ctx);
         self.performance_window(ctx);
+        self.midi_import_window(ctx);
         self.scene_timeline_window(ctx);
         self.composer_window(ctx);
         self.about_window(ctx);
@@ -814,6 +820,68 @@ mod tests {
         app.autosave_path = autosave.clone();
         app.project = crate::model::Project::demo();
         (ctx, app, autosave)
+    }
+
+    #[test]
+    fn midi_import_dialog_shows_assignments_and_closes_on_cancel() {
+        let (ctx, mut app, autosave) = test_app("midi-import");
+        let song = crate::midi_import::ImportedSong {
+            format: 1,
+            ppq: 96,
+            bpm: Some(128.0),
+            parts: vec![crate::midi_import::ImportedPart {
+                name: "BASSLINE".to_owned(),
+                channel: 2,
+                notes: vec![crate::midi_import::ImportedNote {
+                    tick: 0,
+                    length: 24,
+                    pitch: 40,
+                    velocity: 100,
+                }],
+            }],
+        };
+        app.midi_import = Some(super::import_window::MidiImportDialog::new(
+            "groove.mid".to_owned(),
+            song,
+            &app.project,
+        ));
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1280.0, 900.0),
+            )),
+            ..Default::default()
+        };
+        let mut texts = Vec::new();
+        for _ in 0..2 {
+            let output = ctx.run(input.clone(), |ctx| app.midi_import_window(ctx));
+            texts = output
+                .shapes
+                .iter()
+                .filter_map(|shape| match &shape.shape {
+                    eframe::egui::epaint::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+        }
+        assert!(
+            texts
+                .iter()
+                .any(|text| text == "ALS NEUE SZENE IMPORTIEREN"),
+            "{texts:?}"
+        );
+        assert!(
+            texts.iter().any(|text| text.starts_with("BASSLINE · K2")),
+            "{texts:?}"
+        );
+        assert!(
+            texts.iter().any(|text| text.contains("128 BPM")),
+            "{texts:?}"
+        );
+        let dialog = app.midi_import.as_ref().expect("Dialog bleibt offen");
+        assert_eq!(dialog.scene_name, "GROOVE");
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
     }
 
     #[test]

@@ -4,6 +4,7 @@ pub mod engine;
 pub mod generator;
 pub mod midi;
 pub mod midi_export;
+pub mod midi_import;
 pub mod model;
 pub mod persistence;
 pub mod presets;

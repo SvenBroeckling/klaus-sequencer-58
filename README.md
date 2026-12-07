@@ -28,6 +28,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 - [Performance Capture](#performance-capture)
 - [Composer und Songmodus](#composer-und-songmodus)
 - [MIDI-Export](#midi-export)
+- [MIDI-Import](#midi-import)
 - [Patterns und Ketten](#patterns-und-ketten)
 - [Piano-Rolls](#piano-rolls)
 - [Klaus-Lore](#klaus-lore)
@@ -144,13 +145,12 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 - mehrere benannte Takes mit Duplizieren, Umbenennen und sicherem Löschen
 - grafisch und per Touch verschiebbare Timeline-Ereignisse
 - gespeicherte Wiederholungsblöcke mit zwei bis sechzehn Durchläufen
-- Composer mit linearen Take- und Szenenclips, Übergängen und MIDI-Export
+- Composer mit linearen Take- und Szenenclips, Übergängen, MIDI-Export und MIDI-Import
 - eigener Sequencer-Thread mit 25 ms Vorausplanung für Steps, Arpeggiator und MIDI-Clock
 
 ### Bewusst noch nicht fertig
 
-- parallele Automationsspuren und Abschnittsmarker im Composer
-- Import vorhandener MIDI-Dateien
+- Import über mehr Takte, als die Reihen einer Kette fassen (bisher gilt: ein Fenster ab Starttakt)
 - VST3-, CLAP- und LV2-Adapter
 - weitere Trigger-Bedingungen wie FILL, 1ST oder PRE; bisher gibt es A:B-Zyklen
 - **Dateidialoge halten die Planung an:** Solange ein Öffnen-, Speichern- oder Exportdialog offen ist, plant der Sequencer nichts. Danach läuft die Zeit nahtlos weiter; Noten, die währenddessen fällig gewesen wären, werden verworfen statt nachgeholt.
@@ -383,6 +383,17 @@ Seit v0.9.5 werden Take-Ereignisse an ihren wirklichen Pulspositionen gerendert.
 
 Vor dem Schreiben validiert K.L.A.U.S. die erzeugte Datei selbst: SMF-Header, Format, 480 PPQ, Anzahl und Länge aller Track-Chunks sowie jedes End-of-Track-Ereignis müssen stimmen. Note-Offs werden spätestens an der Clipgrenze gesetzt. Live-MIDI-Eingaben außerhalb gespeicherter Takes werden erwartungsgemäß nicht hellseherisch ergänzt; selbst Klaus hat Grenzen, auch wenn er sie gern mit einem Patchkabel dekoriert.
 
+## MIDI-Import
+
+**MIDI IMPORT** im Composer liest Standard-MIDI-Dateien vom Type 0 und 1 und macht daraus eine **neue Szene**. Jede Spur wird zu einem Part, bei Type 0 jeder MIDI-Kanal. Im Importdialog bekommt jede Kette einen Part oder bleibt leer. K.L.A.U.S. schlägt eine Zuordnung vor: Schlagzeug von Kanal 10 in Drumketten, alles andere in Melodieketten, jeweils in Dateireihenfolge.
+
+- **Raster:** Noten werden auf die Step-Teilung der jeweiligen Kette gerundet, standardmäßig Sechzehntel. Velocity bleibt erhalten, die Notenlänge wird zum Gate. Akkorde landen als polyphone Steps.
+- **Fenster:** Eine Reihe fasst 16 Steps, eine Kette aus zwei verketteten Reihen 32 und so weiter. **AB TAKT** wählt, welcher Abschnitt der Datei übernommen wird. Die Spalte rechts zeigt live, wie viele Noten in das Fenster passen.
+- **Drums:** Hat eine Kette ein Geräteprofil, werden GM-Noten auf dessen Belegung umgelegt: Acoustic Kick wird zur Kick, Pedal-Hi-Hat zur geschlossenen Hi-Hat. Fehlt ein Instrument ganz, springt ein naher Verwandter ein, etwa die Snare für den Clap. Was gar nicht passt, bleibt draußen und wird gezählt.
+- **Tempo** lässt sich optional übernehmen.
+
+Jede Kette erhält ein neues Pattern, Ketten ohne Part ein leeres. Bestehende Szenen und Pattern bleiben unangetastet, und **UNDO** nimmt den ganzen Import zurück. Die Statuszeile meldet, wie viele Noten übernommen wurden und wie viele außerhalb des Fensters oder ohne Gegenstück lagen. Fremde Partituren liest Klaus also gern, er übersetzt sie nur in seinen eigenen Dialekt aus 16 Steps.
+
 ## Patterns und Ketten
 
 ### Verkettungsregeln
@@ -537,7 +548,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Live-Skips | ✅ | grafische Automation | Modulationsspuren |
 | Performance Capture | mehrere Takes/Loopblöcke, Kopieren/Einfügen, Zoom ✅ | Takes als Clip-Vorlage | erweiterte Automation |
 | Composer/Songmodus | Zeitleiste mit Zoom, Marker, Start ab Marker, CC-Automation ✅ | Kurvenformen (exponentiell, Stufen) | Abschnitte als Einheit verschieben |
-| MIDI-Export | Type 1 je Kette oder Reihe, Type 0 ✅ | Import | Export einzelner Abschnitte |
+| MIDI-Export/-Import | Type 1 je Kette oder Reihe, Type 0, Import als Szene ✅ | Import langer Dateien über mehrere Szenen | Export einzelner Abschnitte |
 | Projektdateien/Undo | ✅ | Projektbrowser | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
 | Touch | grundlegend | Gesten und Skalierung | optimierte Tablet-Layouts |

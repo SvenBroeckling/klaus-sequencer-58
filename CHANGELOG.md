@@ -5,6 +5,12 @@
 - MIDI-Export in drei Varianten, wählbar neben **MIDI EXPORT**: Type 1 mit einer Spur je Kette (wie bisher), Type 1 mit einer Spur je Reihe, Type 0 mit einer einzigen Spur
 - Reihenspuren heißen „Kette · Reihe“; Programmwechsel und Automation stehen nur einmal pro Kette
 - der interne Validator prüft jetzt auch das jeweilige Format
+- **MIDI IMPORT** im Composer: Standard-MIDI-Dateien (Type 0 und 1) werden zu einer neuen Szene mit einem neuen Pattern je Kette
+- Importdialog: Part je Kette wählen (Vorschlag: Kanal 10 in Drumketten), Starttakt, Szenenname, Tempo optional; Live-Vorschau, wie viele Noten passen
+- Raster nach der Step-Teilung der Kette; Velocity, Gate und Akkorde bleiben erhalten
+- Drumnoten werden über das Geräteprofil der Kette umgelegt, mit Ersatz aus derselben Instrumentenfamilie
+- Leser robust gegen kaputte Dateien: Running Status, Velocity-0-Note-Offs, SysEx, unbekannte Chunks; SMPTE-Zeitbasis wird abgelehnt
+- Test: exportierte Szene kommt nach dem Import Step für Step zurück
 - Roadmap: v0.11 und v0.12 als erledigt markiert
 
 ## 0.12 (unveröffentlicht) – Klaus zeichnet Kurven
