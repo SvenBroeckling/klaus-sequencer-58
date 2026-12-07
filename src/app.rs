@@ -1,11 +1,12 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, Stroke, TextureHandle};
 
-use crate::engine::{division_seconds, next_timed_index};
+use crate::arpeggiator::{Arpeggiator, build_arp_sequence};
+use crate::engine::next_timed_index;
 use crate::generator::{GenerationMode, generate_lane};
 use crate::midi::{
     MidiEvent, MidiInputEvent, MidiInputMessage, MidiInputService, MidiService, MidiStatus,
@@ -70,7 +71,6 @@ pub struct KlausApp {
     selected_step: usize,
     global_live_skip: bool,
     about_open: bool,
-    last_frame: Instant,
     splash_texture: TextureHandle,
     midi: MidiService,
     midi_ports: Vec<String>,
@@ -86,15 +86,8 @@ pub struct KlausApp {
     midi_input_status: MidiStatus,
     input_mode: InputMode,
     midi_thru: bool,
-    held_notes: BTreeSet<u8>,
     capture_notes: BTreeMap<u8, u8>,
-    arp_latched_notes: BTreeSet<u8>,
-    arp_note_order: Vec<u8>,
-    arp_velocities: BTreeMap<u8, u8>,
-    arp_elapsed: f64,
-    arp_cursor: usize,
-    arp_random_state: u64,
-    arp_running: bool,
+    arp: Arpeggiator,
     arp_status: String,
     scene_timeline_open: bool,
     selected_scene_timeline_entry: Option<usize>,
@@ -272,7 +265,6 @@ impl KlausApp {
             selected_step: 0,
             global_live_skip: false,
             about_open: !promo_capture && !timeline_capture && !composer_capture,
-            last_frame: Instant::now(),
             splash_texture,
             midi: MidiService::new(),
             midi_ports: Vec::new(),
@@ -288,15 +280,8 @@ impl KlausApp {
             midi_input_status: MidiStatus::Disconnected,
             input_mode: InputMode::Live,
             midi_thru: true,
-            held_notes: BTreeSet::new(),
             capture_notes: BTreeMap::new(),
-            arp_latched_notes: BTreeSet::new(),
-            arp_note_order: Vec::new(),
-            arp_velocities: BTreeMap::new(),
-            arp_elapsed: 0.0,
-            arp_cursor: 0,
-            arp_random_state: 58,
-            arp_running: false,
+            arp: Arpeggiator::default(),
             arp_status: "ARP BEREIT".to_owned(),
             scene_timeline_open: false,
             selected_scene_timeline_entry: None,
@@ -2399,49 +2384,6 @@ impl KlausApp {
     }
 
     fn handle_midi_input(&mut self, message: MidiInputMessage) {
-        if self.project.midi_clock_mode == MidiClockMode::Follower && message.len >= 1 {
-            match message.data[0] {
-                0xF8 => {
-                    let now = Instant::now();
-                    if let Some(previous) = self.last_external_clock {
-                        let elapsed = now.duration_since(previous).as_secs_f64();
-                        if elapsed > 0.001 {
-                            let measured = (60.0 / (elapsed * 24.0)).clamp(20.0, 300.0) as f32;
-                            self.project.bpm = self.project.bpm * 0.8 + measured * 0.2;
-                        }
-                    }
-                    self.last_external_clock = Some(now);
-                    self.clock_status = format!("CLOCK FOLLOWER · {:.1} BPM", self.project.bpm);
-                    if self.transport.engine.playing {
-                        self.transport.external_clock_pulses =
-                            self.transport.external_clock_pulses.wrapping_add(1);
-                    }
-                    return;
-                }
-                0xFA => {
-                    self.transport.engine.stop();
-                    self.transport.pulses = 0;
-                    self.transport.clock_accumulator = 0.0;
-                    self.transport.external_clock_pulses = 0;
-                    self.transport.engine.start();
-                    self.clock_status = "CLOCK START EMPFANGEN".to_owned();
-                    return;
-                }
-                0xFB => {
-                    self.transport.engine.start();
-                    self.clock_status = "CLOCK CONTINUE EMPFANGEN".to_owned();
-                    return;
-                }
-                0xFC => {
-                    self.transport.engine.pause();
-                    self.midi.panic();
-                    self.clock_status = "CLOCK STOP EMPFANGEN".to_owned();
-                    return;
-                }
-                _ => {}
-            }
-        }
-
         let decoded = decode_note(message);
         let selected_chain = self.selected_chain_index();
         let arp_enabled = selected_chain
@@ -2468,17 +2410,17 @@ impl KlausApp {
             NoteInput::On {
                 pitch, velocity, ..
             } => {
-                self.held_notes.insert(pitch);
-                self.arp_velocities.insert(pitch, velocity);
-                if !self.arp_note_order.contains(&pitch) {
-                    self.arp_note_order.push(pitch);
+                self.arp.held_notes.insert(pitch);
+                self.arp.velocities.insert(pitch, velocity);
+                if !self.arp.note_order.contains(&pitch) {
+                    self.arp.note_order.push(pitch);
                 }
                 if arp_enabled
                     && selected_chain
                         .and_then(|index| self.project.chains.get(index))
                         .is_some_and(|chain| chain.arpeggiator.latch)
                 {
-                    self.arp_latched_notes.insert(pitch);
+                    self.arp.latched_notes.insert(pitch);
                 }
                 match self.input_mode {
                     InputMode::Live => {}
@@ -2489,15 +2431,15 @@ impl KlausApp {
                 }
             }
             NoteInput::Off { pitch, .. } => {
-                self.held_notes.remove(&pitch);
+                self.arp.held_notes.remove(&pitch);
                 let latch = selected_chain
                     .and_then(|index| self.project.chains.get(index))
                     .is_some_and(|chain| chain.arpeggiator.latch);
                 if !latch {
-                    self.arp_note_order.retain(|note| *note != pitch);
-                    self.arp_velocities.remove(&pitch);
+                    self.arp.note_order.retain(|note| *note != pitch);
+                    self.arp.velocities.remove(&pitch);
                 }
-                if self.held_notes.is_empty()
+                if self.arp.held_notes.is_empty()
                     && !self.capture_notes.is_empty()
                     && matches!(
                         self.input_mode,
@@ -2559,101 +2501,10 @@ impl KlausApp {
         step.state = StepState::Active;
     }
 
-    fn update_arpeggiator(&mut self, delta_seconds: f64) -> bool {
-        let Some(chain_index) = self.selected_chain_index() else {
-            self.arp_running = false;
-            return false;
-        };
-        let chain = &self.project.chains[chain_index];
-        let settings = chain.arpeggiator.clone();
-        let channel = chain.route.channel.clamp(1, 16);
-        if !settings.enabled {
-            self.arp_elapsed = 0.0;
-            self.arp_cursor = 0;
-            self.arp_running = false;
-            return false;
-        }
-
-        let mut active_notes = self.held_notes.clone();
-        if settings.latch {
-            active_notes.extend(&self.arp_latched_notes);
-        }
-        let sequence = build_arp_sequence(
-            &active_notes,
-            &self.arp_note_order,
-            settings.mode,
-            settings.octaves,
-        );
-        if sequence.is_empty() {
-            self.arp_elapsed = 0.0;
-            self.arp_cursor = 0;
-            self.arp_running = false;
-            return false;
-        }
-
-        let interval = division_seconds(self.project.bpm, settings.division);
-        self.arp_elapsed += delta_seconds.max(0.0);
-        let mut fired = false;
-        if !self.arp_running {
-            self.trigger_arpeggio_note(&sequence, channel, interval, &settings);
-            self.arp_running = true;
-            fired = true;
-        }
-        while self.arp_elapsed >= interval {
-            self.arp_elapsed -= interval;
-            self.trigger_arpeggio_note(&sequence, channel, interval, &settings);
-            fired = true;
-        }
-        fired
-    }
-
-    fn trigger_arpeggio_note(
-        &mut self,
-        sequence: &[u8],
-        channel: u8,
-        interval: f64,
-        settings: &crate::model::ArpeggiatorSettings,
-    ) {
-        let index = if settings.mode == ArpMode::Random {
-            self.arp_random_state ^= self.arp_random_state >> 12;
-            self.arp_random_state ^= self.arp_random_state << 25;
-            self.arp_random_state ^= self.arp_random_state >> 27;
-            self.arp_random_state = self.arp_random_state.wrapping_mul(0x2545_F491_4F6C_DD1D);
-            self.arp_random_state as usize % sequence.len()
-        } else {
-            self.arp_cursor % sequence.len()
-        };
-        let pitch = sequence[index];
-        self.arp_cursor = self.arp_cursor.wrapping_add(1);
-        let velocity = self
-            .arp_velocities
-            .iter()
-            .min_by_key(|(source_pitch, _)| source_pitch.abs_diff(pitch))
-            .map_or(100, |(_, velocity)| *velocity);
-        let ratchets = settings.ratchets.clamp(1, 8);
-        let slice = interval / f64::from(ratchets);
-        let now = Instant::now();
-        for ratchet in 0..ratchets {
-            let on_time = now + Duration::from_secs_f64(slice * f64::from(ratchet));
-            let gate =
-                (slice * f64::from(settings.gate.clamp(0.05, 1.0))).clamp(0.001, slice * 0.98);
-            self.midi
-                .schedule(on_time, note_on(channel, pitch, velocity));
-            self.midi.schedule(
-                on_time + Duration::from_secs_f64(gate),
-                note_off(channel, pitch),
-            );
-        }
-    }
-
     fn clear_arp_latch(&mut self) {
-        self.arp_latched_notes.clear();
-        self.arp_note_order
-            .retain(|pitch| self.held_notes.contains(pitch));
-        self.arp_velocities
-            .retain(|pitch, _| self.held_notes.contains(pitch));
-        self.arp_running = false;
-        self.midi.panic();
+        self.arp.clear_latch();
+        // Weich: Noten beenden, ohne vorausgeplante Steps zu verwerfen.
+        self.midi.sender().schedule_panic(Instant::now());
         self.arp_status = "LATCH GELEERT".to_owned();
     }
 
@@ -2662,13 +2513,13 @@ impl KlausApp {
         let Some(chain) = self.project.chains.get(chain_index).cloned() else {
             return;
         };
-        let mut active_notes = self.held_notes.clone();
+        let mut active_notes = self.arp.held_notes.clone();
         if chain.arpeggiator.latch {
-            active_notes.extend(&self.arp_latched_notes);
+            active_notes.extend(&self.arp.latched_notes);
         }
         let sequence = build_arp_sequence(
             &active_notes,
-            &self.arp_note_order,
+            &self.arp.note_order,
             chain.arpeggiator.mode,
             chain.arpeggiator.octaves,
         );
@@ -3722,10 +3573,16 @@ impl eframe::App for KlausApp {
         let mut shared = lock(&core);
         std::mem::swap(&mut self.project, &mut shared.project);
         std::mem::swap(&mut self.transport, &mut shared.transport);
-        let follower_seconds = std::mem::take(&mut shared.follower_seconds);
-        self.frame(ctx, follower_seconds);
+        std::mem::swap(&mut self.arp, &mut shared.arp);
+        if let Some(status) = shared.clock_status.take() {
+            self.clock_status = status;
+        }
+        self.last_external_clock = shared.last_external_clock;
+        self.frame(ctx);
+        self.arp.chain = self.selected_chain_index();
         std::mem::swap(&mut self.project, &mut shared.project);
         std::mem::swap(&mut self.transport, &mut shared.transport);
+        std::mem::swap(&mut self.arp, &mut shared.arp);
     }
 }
 
@@ -3738,10 +3595,12 @@ impl KlausApp {
         }
         let project = std::mem::take(&mut self.project);
         let transport = std::mem::take(&mut self.transport);
-        let core = Arc::new(Mutex::new(SequencerCore::new(project, transport)));
+        let arp = std::mem::take(&mut self.arp);
+        let core = Arc::new(Mutex::new(SequencerCore::new(project, transport, arp)));
         self.sequencer_thread = Some(SequencerThread::spawn(
             Arc::clone(&core),
             self.midi.sender(),
+            self.midi_input.take_clock_receiver(),
         ));
         self.sequencer_core = Some(Arc::clone(&core));
         core
@@ -3756,10 +3615,11 @@ impl KlausApp {
             let mut shared = lock(&core);
             std::mem::swap(&mut self.project, &mut shared.project);
             std::mem::swap(&mut self.transport, &mut shared.transport);
+            std::mem::swap(&mut self.arp, &mut shared.arp);
         }
     }
 
-    fn frame(&mut self, ctx: &egui::Context, follower_seconds: f64) {
+    fn frame(&mut self, ctx: &egui::Context) {
         self.poll_midi_events();
         let save_as = ctx.input(|input| {
             input.modifiers.command && input.modifiers.shift && input.key_pressed(egui::Key::S)
@@ -3792,29 +3652,18 @@ impl KlausApp {
         }
         self.capture_history_change();
         self.autosave_if_needed();
-        let now = Instant::now();
-        let delta = now.duration_since(self.last_frame).as_secs_f64().min(0.1);
-        self.last_frame = now;
-        if self.project.midi_clock_mode == MidiClockMode::Follower
-            && self
+        if self.project.midi_clock_mode == MidiClockMode::Follower {
+            if self
                 .last_external_clock
                 .is_none_or(|last| last.elapsed() > Duration::from_secs(1))
-        {
-            self.clock_status = "WARTE AUF MIDI CLOCK".to_owned();
+            {
+                self.clock_status = "WARTE AUF MIDI CLOCK".to_owned();
+            }
+            // Externe Clock kann den Transport jederzeit starten: Anzeige aktuell halten.
+            ctx.request_repaint_after(Duration::from_millis(100));
         }
-        let arp_delta = if self.project.midi_clock_mode == MidiClockMode::Follower {
-            follower_seconds
-        } else {
-            delta
-        };
-        if self.update_arpeggiator(arp_delta) {
-            ctx.request_repaint();
-        }
-        if self.arp_running {
-            ctx.request_repaint_after(Duration::from_millis(2));
-        }
-        // Noten und Clock plant der Sequencer-Thread; hier nur die Anzeige
-        // der Lauflichter aktuell halten.
+        // Noten, Arpeggiator und Clock plant der Sequencer-Thread; hier nur die
+        // Anzeige der Lauflichter aktuell halten.
         if self.transport.engine.playing {
             ctx.request_repaint();
         }
@@ -4044,57 +3893,6 @@ fn arp_mode_label(mode: ArpMode) -> &'static str {
     }
 }
 
-fn build_arp_sequence(
-    active_notes: &BTreeSet<u8>,
-    played_order: &[u8],
-    mode: ArpMode,
-    octaves: u8,
-) -> Vec<u8> {
-    let mut base: Vec<u8> = if mode == ArpMode::AsPlayed {
-        played_order
-            .iter()
-            .copied()
-            .filter(|pitch| active_notes.contains(pitch))
-            .collect()
-    } else {
-        active_notes.iter().copied().collect()
-    };
-    for pitch in active_notes {
-        if !base.contains(pitch) {
-            base.push(*pitch);
-        }
-    }
-    if base.is_empty() {
-        return Vec::new();
-    }
-    if mode != ArpMode::AsPlayed {
-        base.sort_unstable();
-    }
-
-    let mut expanded = Vec::new();
-    for octave in 0..octaves.clamp(1, 4) {
-        for pitch in &base {
-            let transposed = u16::from(*pitch) + u16::from(octave) * 12;
-            if transposed <= 127 {
-                expanded.push(transposed as u8);
-            }
-        }
-    }
-    match mode {
-        ArpMode::Down => expanded.reverse(),
-        ArpMode::UpDown if expanded.len() > 2 => {
-            let return_path: Vec<u8> = expanded[1..expanded.len() - 1]
-                .iter()
-                .rev()
-                .copied()
-                .collect();
-            expanded.extend(return_path);
-        }
-        ArpMode::Up | ArpMode::Random | ArpMode::AsPlayed | ArpMode::UpDown => {}
-    }
-    expanded
-}
-
 fn midi_status_label(status: &MidiStatus) -> (String, Color32) {
     match status {
         MidiStatus::Disconnected => ("GETRENNT".to_owned(), theme::MUTED),
@@ -4122,10 +3920,7 @@ fn touch_target(ui: &mut egui::Ui, label: &str) -> egui::Response {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
-    use super::{build_arp_sequence, performance_position_label};
-    use crate::model::ArpMode;
+    use super::performance_position_label;
     use crate::transport::quantization_boundary_crossed;
 
     #[test]
@@ -4432,30 +4227,6 @@ mod tests {
 
         drop(app);
         let _ = std::fs::remove_file(autosave);
-    }
-
-    #[test]
-    fn arpeggio_up_down_avoids_duplicate_turning_notes() {
-        let notes = BTreeSet::from([60, 64, 67]);
-        assert_eq!(
-            build_arp_sequence(&notes, &[], ArpMode::UpDown, 1),
-            vec![60, 64, 67, 64]
-        );
-    }
-
-    #[test]
-    fn arpeggio_expands_octaves_without_exceeding_midi_range() {
-        let notes = BTreeSet::from([120]);
-        assert_eq!(build_arp_sequence(&notes, &[], ArpMode::Up, 4), vec![120]);
-    }
-
-    #[test]
-    fn as_played_preserves_input_order() {
-        let notes = BTreeSet::from([60, 64, 67]);
-        assert_eq!(
-            build_arp_sequence(&notes, &[67, 60, 64], ArpMode::AsPlayed, 1),
-            vec![67, 60, 64]
-        );
     }
 
     #[test]

@@ -13,7 +13,11 @@
 - nach einer Blockade läuft die Zeit nahtlos weiter; verspätete Noten werden verworfen statt nachgeholt, verspätete Clock-Pulse sofort nachgereicht
 - MIDI-Worker schläft mit hochauflösenden Timern statt mit dem 15,6-ms-System-Timer, sobald Nachrichten anstehen
 - Patternwechsel im Inspector beenden klingende Noten, ohne bereits geplante Steps anderer Ketten zu verwerfen
+- Live-Arpeggiator als eigenes Modul (`src/arpeggiator.rs`) im Sequencer-Thread: Arp-Noten und Arp-Ratchets werden wie Steps mit exakten Zeitpunkten vorausgeplant
+- Follower-Modus: Clock, Start, Continue und Stop gehen vom MIDI-Eingang direkt an den Sequencer-Thread; das Tempo wird aus den tatsächlichen Empfangszeitpunkten geschätzt
+- Latch löschen beendet klingende Noten, ohne vorausgeplante Steps zu verwerfen
 - 14 neue Timingtests, unter anderem Noten und Clock-Pulse auf die Mikrosekunde genau bei unregelmäßigem Thread-Takt
+- acht weitere Tests für Arp-Raster, Arp-Ratchets, Latch, Arp-Neustart, Follower-Tempo, Start/Stop über externe Clock
 - Projektformat unverändert
 
 ## 0.9.6 – Klaus räumt die Fahrpläne auf

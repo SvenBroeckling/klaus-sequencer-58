@@ -143,7 +143,6 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 - Import vorhandener MIDI-Dateien
 - VST3-, CLAP- und LV2-Adapter
 - bedingte Trigger wie 1:2, 3:4 oder Fill; weder im Datenmodell noch in der Oberfläche, geplant für v0.11
-- **Arpeggiator und Follower-Modus noch im Takt der Oberfläche:** Sequencer-Noten und Master-Clock plant seit dem Umbau für v0.10 ein eigener Thread (siehe [Timing](#timing)). Der Live-Arpeggiator und die Auswertung eingehender MIDI-Clock im Follower-Modus laufen dagegen noch über die Bildwiederholung und folgen in einem weiteren Schritt.
 - **Dateidialoge halten die Planung an:** Solange ein Öffnen-, Speichern- oder Exportdialog offen ist, plant der Sequencer nichts. Danach läuft die Zeit nahtlos weiter; Noten, die währenddessen fällig gewesen wären, werden verworfen statt nachgeholt.
 
 ## Download und Start
@@ -507,7 +506,8 @@ K.L.A.U.S. trennt musikalische Daten, Timing, MIDI, Persistenz und Oberfläche:
 |---|---|
 | `src/model.rs` | serialisierbare musikalische Daten, Ketten und Patterns |
 | `src/engine.rs` | Step-Fortschritt, Richtungen, Skip-Logik, Swing und Probability |
-| `src/sequencer.rs` | eigener Sequencer-Thread: plant Noten, Clock-Pulse und Panic 25 ms im Voraus mit exakten Zeitpunkten |
+| `src/sequencer.rs` | eigener Sequencer-Thread: plant Step- und Arp-Noten, Clock-Pulse und Panic 25 ms im Voraus mit exakten Zeitpunkten; wertet eingehende Clock im Follower-Modus aus |
+| `src/arpeggiator.rs` | Live-Arpeggiator: Notenvorrat, Latch, Sequenzaufbau und zeitgenaue Arp-Noten |
 | `src/transport.rs` | Transportzeit in 24 PPQN, MIDI-Clock-Modi, quantisierte Szenenwechsel, Performance Capture sowie Take-, Song- und Timeline-Wiedergabe; ohne Fenster- und MIDI-Port-Abhängigkeit |
 | `src/midi.rs` | Ein-/Ausgänge, Scheduler, Note-On/Off und Panic |
 | `src/midi_export.rs` | Standard-MIDI-File-Export (Type 1, 480 PPQ) mit eingebautem Validator |
@@ -518,7 +518,9 @@ K.L.A.U.S. trennt musikalische Daten, Timing, MIDI, Persistenz und Oberfläche:
 
 ### Timing
 
-Seit dem Umbau für v0.10 hängt das hörbare Timing nicht mehr an der Bildwiederholung. Ein eigener Sequencer-Thread wacht etwa jede Millisekunde auf und plant alles, was in den nächsten 25 ms fällig wird: Noten mit Ratchets und Gates, MIDI-Clock-Pulse und Panic-Nachrichten an Clipgrenzen. Jede Nachricht trägt dabei ihren exakten Zeitpunkt; der MIDI-Worker sendet sie mit hochauflösenden Windows-Timern pünktlich. Ein Fenster, das gerade nicht neu zeichnet, minimiert ist oder kurz hängt, verschiebt damit keine Note mehr.
+Seit dem Umbau für v0.10 hängt das hörbare Timing nicht mehr an der Bildwiederholung. Ein eigener Sequencer-Thread wacht etwa jede Millisekunde auf und plant alles, was in den nächsten 25 ms fällig wird: Step-Noten mit Ratchets und Gates, Arpeggiator-Noten, MIDI-Clock-Pulse und Panic-Nachrichten an Clipgrenzen. Jede Nachricht trägt dabei ihren exakten Zeitpunkt; der MIDI-Worker sendet sie mit hochauflösenden Windows-Timern pünktlich. Ein Fenster, das gerade nicht neu zeichnet, minimiert ist oder kurz hängt, verschiebt damit keine Note mehr.
+
+Im Follower-Modus gehen eingehende Clock-, Start-, Continue- und Stop-Bytes vom MIDI-Eingang direkt an den Sequencer-Thread. Das Tempo wird aus den Empfangszeitpunkten der Pulse geschätzt, nicht mehr aus den Zeitpunkten, zu denen die Oberfläche zufällig nachgesehen hat.
 
 Projekt und Transport liegen in einem gemeinsamen Zustand. Die Oberfläche leiht ihn sich für jeden Frame aus und gibt ihn danach zurück. Änderungen an Steps, Mute oder Szenen wirken deshalb mit höchstens 25 ms Verzögerung, also weniger als ein Sechzehntel bei 150 BPM.
 
