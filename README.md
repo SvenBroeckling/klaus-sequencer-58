@@ -8,7 +8,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 > „Warum nur einen? Alle brauchen zwei 303s.“  
 > — Klaus, vermutlich während einer völlig sachlichen Budgetbesprechung
 
-[![Version](https://img.shields.io/badge/version-0.10.0-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
+[![Version](https://img.shields.io/badge/version-0.13.0-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
 [![Rust](https://img.shields.io/badge/Rust-1.89%2B-cyan)](https://www.rust-lang.org/)
 [![Plattform](https://img.shields.io/badge/platform-Windows-57d2d2)](#systemanforderungen)
 [![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--or--later-9d69e3)](#lizenz)
@@ -18,7 +18,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 
 - [Was ist K.L.A.U.S.?](#was-ist-klaus)
 - [Projektstatus](#projektstatus)
-- [Neu in v0.10](#neu-in-v010)
+- [Neu in v0.13](#neu-in-v013)
 - [Download und Start](#download-und-start)
 - [Das Instrument](#das-instrument)
 - [Bedienkonzept](#bedienkonzept)
@@ -59,48 +59,44 @@ Das Resultat soll sowohl ein **Live-Instrument** als auch ein **Kompositionssequ
 
 ## Projektstatus
 
-K.L.A.U.S. ist ein funktionierender **v0.10-Prototyp**. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, Ratchets, Live-Skips, Arpeggiator, MIDI-Clock, kreativer Reihengenerator, Performance Capture und der Composer sind real implementiert. Seit v0.10 plant ein eigener Sequencer-Thread alle Noten und Clock-Pulse mit exakten Zeitpunkten. Das ist keine statische Designstudie.
+K.L.A.U.S. ist ein funktionierender **v0.13-Prototyp**. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, bedingte Trigger, Ratchets, Live-Skips, Arpeggiator mit Presets, Geräteprofile für Drumcomputer, MIDI-Clock, Reihen- und Szenengenerator, Performance Capture, Composer mit Markern und CC-Automation sowie MIDI-Import und -Export sind real implementiert. Ein eigener Sequencer-Thread plant alle Noten und Clock-Pulse mit exakten Zeitpunkten. Das ist keine statische Designstudie.
 
 Gleichzeitig gilt: Der Prototyp ist noch kein sicherheitskritisches Bühnenbetriebssystem für eine Marsmission. Vor einem Konzert sollte mensch das Setup mit dem eigenen MIDI-Interface und den verwendeten Instrumenten testen.
 
-## Neu in v0.10
+## Neu in v0.13
 
-`v0.10` gibt Klaus ein eigenes Uhrwerk. Bisher wurde im Takt der Bildwiederholung gerechnet: Noten konnten um bis zu einen Frame zu spät kommen, Clock-Pulse kamen gebündelt, und ein minimiertes Fenster brachte die Wiedergabe aus dem Tritt. Jetzt hört man davon nichts mehr.
+`v0.13.0` ist das erste Release seit v0.9.6 und bündelt vier Entwicklungsstufen. Klaus hat in dieser Zeit ein eigenes Uhrwerk bekommen, würfeln gelernt, Kurven gezeichnet und angefangen, fremde Partituren zu lesen. Die vollständige Liste steht im [CHANGELOG](CHANGELOG.md).
 
-- **Eigener Sequencer-Thread:** Er wacht etwa jede Millisekunde auf und plant Steps, Ratchets, Gates, Arpeggiator, MIDI-Clock und Panic 25 ms im Voraus, jede Nachricht mit ihrem exakten Zeitpunkt. Wie oft die Oberfläche zeichnet, spielt fürs Timing keine Rolle mehr. Details im Abschnitt [Timing](#timing).
-- **Gleichmäßige Master-Clock:** Clock-Pulse gehen einzeln und gleichmäßig verteilt hinaus, statt pro Frame im Paket.
-- **Exakte Wechsel:** Szenen, Clipwechsel im Composer und Take-Ereignisse liegen genau auf ihrem Puls; das Panic eines Clipwechsels sitzt auf der Taktlinie.
-- **Genauerer Follower-Modus:** Eingehende Clock geht direkt an den Sequencer-Thread. Das Tempo wird aus den tatsächlichen Empfangszeitpunkten geschätzt.
-- **Pünktlicher MIDI-Ausgang:** Der Sendethread nutzt die hochauflösenden Windows-Timer statt des 15,6-ms-System-Timers.
-- **Unter der Haube:** Transport und Arpeggiator sind eigene, ohne Fenster testbare Module. 33 neue Tests prüfen das Timing bis auf die Mikrosekunde, auch bei absichtlich unregelmäßigem Thread-Takt.
+### v0.13 – Klaus liest fremde Partituren
 
-Das Projektformat bleibt unverändert; Projekte aus v0.9.x öffnen ohne Umwandlung.
+- **[MIDI-Import](#midi-import):** Standard-MIDI-Dateien (Type 0 und 1) werden zu einer neuen Szene. Jede Kette bekommt eine Spur aus der Datei; Schlagzeug auf Kanal 10 wird über das Geräteprofil auf den eigenen Drumcomputer umgelegt.
+- **[Exportvarianten](#midi-export):** Type 1 mit einer Spur je Kette oder je Reihe, dazu Type 0 für ältere Hardware.
+- **[Szenengenerator](#ganze-szenen-mit-abgestimmten-rollen):** alle acht Reihen auf einmal, mit gemeinsamer Akkordfolge, einem Bass, der der Kick ausweicht, und einem Energieregler für die ganze Band.
 
-### Seit v0.9.6 ebenfalls an Bord
+### v0.12 – Klaus zeichnet Kurven
 
-`v0.9.6` hat die Dokumentation auf den tatsächlichen Stand gebracht und den [Versionsfahrplan](#versionsfahrplan) bis 1.0 eingeführt.
+- **Composer als Zeitleiste:** Taktlineal, Zoom, benannte Abschnittsmarker, Wiedergabe ab Cursor oder Marker.
+- **CC-Automation:** beliebig viele Spuren je Kette und CC-Nummer, mit Punkten und linearen Verläufen; pulsgenau live und im MIDI-Export.
+- **Takes bearbeiten:** Bereiche kopieren, einfügen, überlagern und entfernen, auch von einem Take in einen anderen; Zoom für die Take-Zeitleiste.
 
-### Seit v0.9.5 ebenfalls an Bord
+### v0.11 – Klaus würfelt mit Bedingungen
 
-`v0.9.5` macht den MIDI-Export verlässlich genug, dass Klaus seine Fahrkarte selbst kontrolliert:
+- **Bedingte Trigger A:B:** Ein Step spielt nur im A-ten von je B Durchläufen, live und im Export gleich.
+- **Piano-Roll:** Bereichsauswahl, Kopieren, Ausschneiden, Einfügen und Transponieren, per Touch oder Tastatur.
+- **Arp-Presets:** sechs Werks-Presets und eigene, projektübergreifend gespeichert.
+- **Geräteprofile:** benannte Notenbelegungen für Drumcomputer, mit geprüften Werks-Profilen für General MIDI, Roland TR-8, TR-8S, TR-06, Korg Volca Beats und Behringer RD-8.
 
-- Take-Ereignisse, Patternwechsel, Szenenstarts und Live-Skips werden an ihren tatsächlichen Pulspositionen exportiert.
-- Wiederholungsblöcke verwenden in Songwiedergabe und Export dieselbe expandierte Ereignisfolge.
-- Forward, Reverse, Ping-Pong, reproduzierbares Random und Swing werden im Standard MIDI File abgebildet.
-- Probability bleibt deterministisch; Ratchets und polyphone Gates erhalten saubere Zeitpunkte.
-- Note-Offs enden spätestens an Clipgrenzen, damit kein Ton unerlaubt in den Nachbarclip migriert.
-- Ein interner Validator prüft Type 1, 480 PPQ, Spurzahl, Chunklängen und Trackenden vor dem Speichern.
+### v0.10 – Klaus bekommt ein eigenes Uhrwerk
 
-### Seit v0.9.4 ebenfalls an Bord
+- **Eigener Sequencer-Thread:** Er plant Steps, Ratchets, Gates, Arpeggiator, MIDI-Clock und Panic 25 ms im Voraus, jede Nachricht mit ihrem exakten Zeitpunkt. Wie oft die Oberfläche zeichnet, spielt fürs Timing keine Rolle mehr. Details im Abschnitt [Timing](#timing).
+- **Gleichmäßige Master-Clock** und ein **genauerer Follower-Modus**, der das Tempo aus den tatsächlichen Empfangszeitpunkten schätzt.
+- **Exakte Wechsel:** Szenen, Clips und Take-Ereignisse liegen genau auf ihrem Puls.
 
-`v0.9.4` baut die Arbeit mit Noten und Szenen deutlich aus:
+### Projekte aus älteren Versionen
 
-- **Großer Piano-Roll-Arbeitsbereich:** **GROSS ÖFFNEN** löst den unteren Editor aus der geteilten Hauptansicht. Der neue Arbeitsbereich ist frei skalierbar, wechselt direkt zwischen allen acht Reihen und lässt sich innerhalb der App maximieren. **FENSTER** stellt die vorherige Größe wieder her.
-- **Sichere Szenenverwaltung:** Szenen lassen sich direkt in der Szenenleiste duplizieren und löschen. Die letzte Szene sowie Szenen mit Referenzen aus Performance-Takes, Composer-Clips oder der Szenen-Timeline sind vor versehentlichem Löschen geschützt.
-- **Persistente Szenen-Timeline:** **TIMELINE** öffnet einen kompakten Szenenfahrplan. Abschnitte besitzen 1 bis 256 Takte, können verschoben und dupliziert werden und wechseln bei der Wiedergabe automatisch an exakten Taktgrenzen.
-- **Projektformat 8:** Der Szenenfahrplan wird in Projektdatei und Autosave gespeichert. Ältere Projekte werden beim Laden ergänzt; vorhandene Patterns, Takes und Composer-Clips bleiben erhalten.
+Projekte aus v0.9.x öffnen ohne Zutun. Das Projektformat ist jetzt 9; fehlende Felder wie Bedingungen, Marker, Automation, Energie oder Akkordfolge werden beim Laden mit Standardwerten ergänzt. Eigene Arp-Presets und Geräteprofile liegen in `presets.klaus58.json` neben dem Autosave.
 
-Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark Theme. Touch-Ziele und scrollbare Arbeitsbereiche wurden auch für kleinere Fenster und unterschiedliche Skalierungen beibehalten.
+Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark Theme. Touch-Ziele und scrollbare Arbeitsbereiche sind auch für kleinere Fenster und unterschiedliche Skalierungen ausgelegt; ein Layout-Test prüft die Werkzeugleisten bei 1024, 1440 und 1920 px Breite.
 
 ### Bereits implementiert
 
@@ -147,6 +143,15 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 - gespeicherte Wiederholungsblöcke mit zwei bis sechzehn Durchläufen
 - Composer mit linearen Take- und Szenenclips, Übergängen, MIDI-Export und MIDI-Import
 - eigener Sequencer-Thread mit 25 ms Vorausplanung für Steps, Arpeggiator und MIDI-Clock
+- Piano-Roll-Bereichsauswahl mit Kopieren, Ausschneiden, Einfügen und Transponieren
+- Arp-Presets: sechs Werks-Presets und eigene
+- Geräteprofile für Drumcomputer mit sieben geprüften Werks-Profilen
+- Composer-Zeitleiste mit Zoom, Abschnittsmarkern und Start ab Cursor oder Marker
+- CC-Automationsspuren für Wiedergabe und Export
+- taktweises Kopieren, Einfügen, Überlagern und Entfernen in Performance-Takes
+- MIDI-Export als Type 1 je Kette oder je Reihe sowie als Type 0
+- MIDI-Import von Type-0- und Type-1-Dateien als neue Szene
+- Szenengenerator mit gemeinsamer Akkordfolge, abgestimmten Rollen und Energieregler
 
 ### Bewusst noch nicht fertig
 
@@ -159,7 +164,7 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 
 Die aktuelle Windows-Version befindet sich unter [Releases](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases).
 
-1. Die EXE aus dem neuesten Release herunterladen. Automatische CI-Builds heißen `KLAUS-Sequencer-58-Windows-x64.exe`.
+1. Die EXE aus dem neuesten Release herunterladen, aktuell `KLAUS-Sequencer-58-v0.13.0.exe`. Automatische CI-Builds aus Pull Requests heißen `KLAUS-Sequencer-58-Windows-x64.exe`.
 2. Anwendung starten.
 3. MIDI-Ausgang und optional MIDI-Eingang auswählen.
 4. Gerät verbinden.
@@ -541,12 +546,12 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 
 ### Stand nach Bereichen
 
-| Bereich | Stand v0.10 | Nächste Schritte | Später |
+| Bereich | Stand v0.13 | Nächste Schritte | Später |
 |---|---:|---|---|
 | Standalone Windows | ✅ | Installer/Signierung | weitere Desktop-Plattformen |
 | MIDI In/Out | ✅ | Geräteprofile mit Port und Kanal | erweiterte Routing-Matrix |
 | Bank/Program Change | ✅ | Bank-Select-Verhalten im Geräteprofil | gerätespezifische Patch-Bibliotheken |
-| Geräteprofile | Drum-Notenbelegung, Werks-Profil TR-8 ✅ | weitere geprüfte Werks-Profile | Notenbereiche für Melodiegeräte |
+| Geräteprofile | Drum-Notenbelegung, sieben Werks-Profile ✅ | Rhythmussets des JV-2080 nach Soundliste | Notenbereiche für Melodiegeräte |
 | MIDI-Clock | Sequencer-Thread mit Vorausplanung ✅ | Clock-Offset und Diagnose | Ableton Link prüfen |
 | Polyphone Steps | ✅ | Notenauswahl innerhalb eines Steps | MPE-Prüfung |
 | Piano-Roll | geteilt/groß/Vollbild, Bereichsauswahl, Kopieren/Einfügen, Transponieren ✅ | Kopieren zwischen Reihen per Drag | Ausdruckswerkzeuge |

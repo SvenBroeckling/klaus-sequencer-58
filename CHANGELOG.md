@@ -1,6 +1,10 @@
 # Changelog
 
-## Unveröffentlicht – auf dem Weg zu 0.13
+## 0.13.0 – Klaus liest fremde Partituren (7. Dezember 2026)
+
+Erstes Release seit 0.9.6. Es enthält alle Änderungen aus 0.10 bis 0.13; die Zwischenstände wurden nicht einzeln veröffentlicht.
+
+### 0.13 – Klaus liest fremde Partituren
 
 - MIDI-Export in drei Varianten, wählbar neben **MIDI EXPORT**: Type 1 mit einer Spur je Kette (wie bisher), Type 1 mit einer Spur je Reihe, Type 0 mit einer einzigen Spur
 - Reihenspuren heißen „Kette · Reihe“; Programmwechsel und Automation stehen nur einmal pro Kette
@@ -17,9 +21,9 @@
 - Energieregler für Dichte und Hitze aller Rollen; einzelne Reihen lassen sich behalten und zählen trotzdem mit
 - Live-Vorschau aller acht Reihen; Ergebnis als neue Szene mit neuen Pattern
 - Energie und Akkordfolge im Projekt gespeichert, ältere Projekte laden mit Standardwerten
-- Roadmap: v0.11 und v0.12 als erledigt markiert
+- README auf den Stand von v0.13 gebracht, Roadmap bis v0.13 als erledigt markiert
 
-## 0.12 (unveröffentlicht) – Klaus zeichnet Kurven
+### 0.12 – Klaus zeichnet Kurven
 
 - Composer-Fahrplan als zeitproportionale Zeitleiste mit Taktlineal, Cursor und Abspielposition
 - Zoom mit **-**, **+** und **EINPASSEN**; die Linealbeschriftung passt sich dem Zoom an
@@ -34,7 +38,7 @@
 - die Take-Zwischenablage gilt über Takes hinweg; Transport-Start und -Stop werden nie mitkopiert
 - Zoom für die Take-Zeitleiste (**-**, **+**, **EINPASSEN**), bei Vergrößerung waagerecht scrollbar
 
-## 0.11 (unveröffentlicht) – Klaus würfelt mit Bedingungen
+### 0.11 – Klaus würfelt mit Bedingungen
 
 - Oberfläche aus der 4.200 Zeilen langen `src/app.rs` in 14 Module unter `src/app/` aufgeteilt, eins pro Panel bzw. Aufgabe; Code und Verhalten unverändert
 - bedingte A:B-Trigger pro Step (B von 2 bis 8): Der Step spielt nur im A-ten von je B Durchläufen seiner Kette; wirkt gleich in Live-Wiedergabe und MIDI-Export
@@ -54,7 +58,7 @@
 - Noten einer Drumreihe, die nicht im Profil stehen, erscheinen als zusätzliche Zeile `MIDI n`
 - korrigiert: Notenzeilen im Piano-Roll waren durch zu klein angeforderte Touch-Felder rund 70 px statt 50 px hoch; jetzt passen auf derselben Fläche etwa 40 % mehr Zeilen
 
-## 0.10.0 – Klaus bekommt ein eigenes Uhrwerk
+### 0.10 – Klaus bekommt ein eigenes Uhrwerk
 
 - eigener Sequencer-Thread (`src/sequencer.rs`): plant Steps, Ratchets, Gates, Arpeggiator, MIDI-Clock und Panic 25 ms im Voraus mit exakten Zeitpunkten, unabhängig von der Bildwiederholung
 - Transportlogik aus `app.rs` in das Modul `src/transport.rs` verlagert: Transportzeit, MIDI-Clock-Modi, Szenenquantisierung, Performance Capture sowie Take-, Song- und Timeline-Wiedergabe; ohne Fenster- und MIDI-Port-Abhängigkeit
