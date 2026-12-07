@@ -100,7 +100,15 @@ jobs:
           sha=$(sha256sum "$exe" | cut -d' ' -f1 | tr 'a-f' 'A-F')
           sed "s/__SHA__/${sha}/g" "$notes" > notes.md
           headline=$(sed -n 's/^## //p' "$notes" | head -n 1)
-          gh release create "$TAG" "$exe" \
-            --title "K.L.A.U.S. Sequencer 58 ${TAG} – ${headline}" \
-            --notes-file notes.md \
-            --verify-tag
+          title="K.L.A.U.S. Sequencer 58 ${TAG} – ${headline}"
+          # Wurde der Tag über die GitHub-Weboberfläche angelegt, gibt es das
+          # Release schon: dann ergänzen statt neu anlegen.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "$title" --notes-file notes.md
+            gh release upload "$TAG" "$exe" --clobber
+          else
+            gh release create "$TAG" "$exe" \
+              --title "$title" \
+              --notes-file notes.md \
+              --verify-tag
+          fi
