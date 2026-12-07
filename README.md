@@ -267,6 +267,18 @@ Für unmittelbare Eingriffe:
 
 Live-Skips können automatisch gelöscht oder auf Wunsch erhalten werden. So lässt sich eine Sequenz für einen Moment aus ihrer Umlaufbahn schubsen und anschließend entweder heimkehren oder eine neue Staatsbürgerschaft im 13/16-Takt beantragen.
 
+### Kleine Bildschirme und Skalierung
+
+K.L.A.U.S. passt sich an die logische Fenstergröße an, also an das, was nach der Windows-Skalierung übrig bleibt. Ein 12-Zoll-Convertible mit 1920 × 1280 Pixeln hat bei 150 % nur noch 1280 × 853 Punkte, bei 200 % sogar nur 960 × 640.
+
+- **Kompakt unter 900 Punkten Höhe:** Die MIDI-Leiste klappt ein. **MIDI** in der Projektleiste holt sie bei Bedarf zurück.
+- **Schmal unter 1100 Punkten Breite:** Die MIDI-Clock wandert in die MIDI-Leiste. Die Reihentasten der Matrix werden schmaler, damit alle 16 Steps samt M und S in jede Zeile passen. Dateiname und Szenenstatus stehen dann im Tooltip von PROJEKTE bzw. SCENES.
+- **Piano-Roll:** Es bekommt anfangs nur so viel Höhe, dass alle acht Matrixreihen sichtbar bleiben. Unter 700 Punkten startet es eingeklappt. **EINKLAPPEN** und **AUSKLAPPEN** schalten jederzeit um, **GROSS ÖFFNEN** bleibt der Weg zum großen Editor.
+- **Mindestfenster:** 900 × 600 Punkte, damit K.L.A.U.S. auch bei 200 % ganz auf den Bildschirm passt.
+- **UI-Größe:** Unabhängig von der Windows-Skalierung lässt sich die Oberfläche zwischen 80 und 150 % einstellen, mit **Strg +**, **Strg -** und **Strg 0** oder im INFO-Fenster. Die Einstellung bleibt für den nächsten Start erhalten.
+
+Ein automatischer Test zeichnet die komplette Oberfläche bei 1920 × 1280 mit 100, 125, 150 und 200 % sowie im Mindestfenster. Er prüft, dass nichts aus dem Bild ragt, jede Matrixzeile in die Breite passt und die Matrix (fast) alle acht Reihen zeigt.
+
 ## MIDI und Live-Spiel
 
 MIDI läuft über [`midir`](https://crates.io/crates/midir) und verwendet unter Windows das native WinMM-Backend.
@@ -570,7 +582,7 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 | **v0.12** ✅ | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
 | **v0.13** ✅ | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
 | **v1.0** ✅ | Klaus geht auf Tour | Installer; Projektbrowser |
-| **v1.1** | Klaus bekommt Fingerspitzengefühl | Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
+| **v1.1** | Klaus bekommt Fingerspitzengefühl | Kompaktes Layout und UI-Größe, getestet bei 125, 150 und 200 % ✅; Touch-Gesten: langes Drücken, Steps malen, Pinch-Zoom, Doppeltipp |
 | danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
 
 Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verlässliches Timing, danach neue Funktionen.
@@ -597,7 +609,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | MIDI-Export/-Import | Type 1 je Kette oder Reihe, Type 0, Import als Szene ✅ | Import langer Dateien über mehrere Szenen | Export einzelner Abschnitte |
 | Projektdateien/Undo | Projektbrowser, Dateizuordnung `.klaus58`, Beispielprojekte ✅ | Vorschaubild auf den Projektkarten | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
-| Touch | grundlegend | Gesten und Skalierung (v1.1) | optimierte Tablet-Layouts |
+| Touch | kompaktes Layout, UI-Größe ✅ | Gesten (v1.1) | optimierte Tablet-Layouts |
 
 Die Roadmap ist eine Richtung, kein Dogma. Musikalisch sinnvolle Rückmeldungen dürfen sie verändern. Software ist schließlich ein sozialer Prozess – nur mit mehr Semikolons.
 

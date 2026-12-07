@@ -9,8 +9,8 @@ use crate::arpeggiator::{Arpeggiator, build_arp_sequence};
 use crate::engine::next_timed_index;
 use crate::generator::{GenerationMode, generate_lane};
 use crate::library::{
-    AppSettings, PROJECT_EXTENSION, ProjectCard, default_settings_path, load_settings,
-    save_settings,
+    AppSettings, PROJECT_EXTENSION, ProjectCard, UI_ZOOM_MAX, UI_ZOOM_MIN, default_settings_path,
+    load_settings, save_settings,
 };
 use crate::midi::{
     MidiEvent, MidiInputEvent, MidiInputMessage, MidiInputService, MidiService, MidiStatus,
@@ -52,6 +52,21 @@ mod transport_actions;
 
 const PIANO_ROLL_MIN_HEIGHT: f32 = 150.0;
 const PIANO_ROLL_DEFAULT_HEIGHT: f32 = 400.0;
+/// Höhe, bei der alle acht Matrixreihen ohne Scrollen sichtbar sind. Das
+/// geteilte Piano-Roll bekommt anfangs nur, was darüber hinaus frei ist.
+const MATRIX_COMFORT_HEIGHT: f32 = 420.0;
+/// Unterhalb dieser logischen Fensterhöhe wird das Layout kompakt: Die
+/// MIDI-Leiste klappt ein. Trifft etwa 1920 × 1280 bei 150 und 200 %.
+const COMPACT_HEIGHT: f32 = 900.0;
+/// Unterhalb dieser Höhe startet das geteilte Piano-Roll eingeklappt, damit
+/// die Matrix genug Platz behält (1920 × 1280 bei 200 %).
+const PIANO_ROLL_COLLAPSE_HEIGHT: f32 = 700.0;
+/// Eine Zeile Touch-Tasten (44 px) plus Rand.
+const PIANO_ROLL_COLLAPSED_HEIGHT: f32 = 56.0;
+/// Unter dieser Breite wandert die MIDI-Clock in die MIDI-Leiste.
+const NARROW_WIDTH: f32 = 1100.0;
+/// Ab dieser Breite zeigt die Projektleiste den Dateinamen.
+const WIDE_WIDTH: f32 = 1200.0;
 const MATRIX_MIN_HEIGHT: f32 = 160.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +127,11 @@ pub struct KlausApp {
     settings: AppSettings,
     settings_path: PathBuf,
     project_browser_open: bool,
+    /// MIDI-Leiste im kompakten Layout ausgeklappt.
+    midi_bar_open: bool,
+    /// Geteiltes Piano-Roll eingeklappt; `None` = beim ersten Bild nach
+    /// Fensterhöhe entscheiden.
+    piano_roll_collapsed: Option<bool>,
     recent_cards: Vec<ProjectCard>,
     folder_cards: Vec<ProjectCard>,
     /// Wartet auf die Antwort, was mit ungesicherten Änderungen geschieht.
@@ -202,6 +222,9 @@ impl KlausApp {
             egui::TextureOptions::LINEAR,
         );
 
+        let settings = load_settings(&default_settings_path());
+        cc.egui_ctx
+            .set_zoom_factor(settings.ui_zoom.clamp(UI_ZOOM_MIN, UI_ZOOM_MAX));
         let autosave_path = default_autosave_path();
         let (mut project, mut save_status) = if autosave_path.exists() {
             match load_project(&autosave_path) {
@@ -355,9 +378,11 @@ impl KlausApp {
             last_autosave: Instant::now(),
             file_saved_json: last_saved_json.clone(),
             last_saved_json,
-            settings: load_settings(&default_settings_path()),
+            settings,
             settings_path: default_settings_path(),
             project_browser_open: false,
+            midi_bar_open: false,
+            piano_roll_collapsed: None,
             recent_cards: Vec::new(),
             folder_cards: Vec::new(),
             pending_request: None,
@@ -448,6 +473,28 @@ impl eframe::App for KlausApp {
 }
 
 impl KlausApp {
+    /// Strg + / − / 0 ändern den Zoom direkt in egui; hier wird er begrenzt
+    /// und für den nächsten Start gemerkt.
+    fn sync_ui_zoom(&mut self, ctx: &egui::Context) {
+        let zoom = ctx.zoom_factor();
+        let clamped = zoom.clamp(UI_ZOOM_MIN, UI_ZOOM_MAX);
+        if (clamped - zoom).abs() > f32::EPSILON {
+            ctx.set_zoom_factor(clamped);
+        }
+        if (clamped - self.settings.ui_zoom).abs() > 0.001 {
+            self.settings.ui_zoom = clamped;
+            self.store_settings();
+        }
+    }
+}
+
+/// Kompaktes Layout für kleine logische Fenster, etwa Convertibles bei 150
+/// oder 200 % Skalierung.
+fn is_compact(ctx: &egui::Context) -> bool {
+    ctx.screen_rect().height() < COMPACT_HEIGHT
+}
+
+impl KlausApp {
     /// Startet beim ersten Frame den Sequencer-Thread und übergibt ihm Projekt
     /// und Transport. Tests, die nur einzelne Panels zeichnen, starten keinen Thread.
     fn ensure_sequencer(&mut self) -> SharedCore {
@@ -512,6 +559,7 @@ impl KlausApp {
             self.redo();
         }
         self.handle_step_shortcuts(ctx);
+        self.sync_ui_zoom(ctx);
         self.capture_history_change();
         self.autosave_if_needed();
         if self.project.midi_clock_mode == MidiClockMode::Follower {
@@ -532,7 +580,9 @@ impl KlausApp {
 
         self.top_bar(ctx);
         self.project_bar(ctx);
-        self.midi_bar(ctx);
+        if !is_compact(ctx) || self.midi_bar_open {
+            self.midi_bar(ctx);
+        }
         self.scenes_bar(ctx);
         self.piano_roll(ctx);
         self.inspector(ctx);
@@ -845,6 +895,96 @@ mod tests {
         let _ = std::fs::remove_file(autosave);
     }
 
+    /// 1920 × 1280 wie beim HP Elite x2 G4 bei 100, 125, 150 und 200 %, dazu
+    /// das kleinste erlaubte Fenster: Nichts ragt seitlich aus dem Bild, jede
+    /// Matrixzeile passt in die Breite, und die Matrix zeigt (fast) alle acht
+    /// Reihen.
+    #[test]
+    fn layout_fits_convertible_scales_and_the_minimum_window() {
+        use eframe::egui;
+        let cases = [
+            ("100 %", 1.0_f32, egui::vec2(1920.0, 1280.0), 380.0),
+            ("125 %", 1.25, egui::vec2(1536.0, 1024.0), 380.0),
+            ("150 %", 1.5, egui::vec2(1280.0, 853.3), 380.0),
+            ("200 %", 2.0, egui::vec2(960.0, 640.0), 380.0),
+            // Im kleinsten Fenster scrollt die Matrix etwas.
+            ("Mindestfenster", 1.0, egui::vec2(900.0, 600.0), 340.0),
+        ];
+        for (name, scale, size, matrix_height) in cases {
+            let (ctx, mut app, autosave) = test_app(&format!("scale-{}", (scale * 100.0) as u32));
+            app.about_open = false;
+            let mut input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                ..Default::default()
+            };
+            input
+                .viewports
+                .entry(egui::ViewportId::ROOT)
+                .or_default()
+                .native_pixels_per_point = Some(scale);
+            let mut output = None;
+            for _ in 0..3 {
+                output = Some(ctx.run(input.clone(), |ctx| app.frame(ctx)));
+            }
+            let output = output.unwrap();
+            // Panelränder dürfen bei krummen Skalierungen um Rundungspixel
+            // überstehen; sichtbar wird davon nichts.
+            for id in [
+                "top_bar",
+                "project_bar",
+                "midi_bar",
+                "scenes_bar",
+                "piano_roll",
+                "piano_roll_collapsed",
+                "step_inspector",
+            ] {
+                if let Some(state) =
+                    egui::containers::panel::PanelState::load(&ctx, egui::Id::new(id))
+                {
+                    assert!(
+                        state.rect.right() <= size.x + 4.0 && state.rect.bottom() <= size.y + 0.5,
+                        "{name}: {id} ragt heraus: {:?}",
+                        state.rect
+                    );
+                }
+            }
+            let matrix = ctx.available_rect();
+            assert!(
+                matrix.height() >= matrix_height,
+                "{name}: Matrix nur {} hoch",
+                matrix.height()
+            );
+            for shape in &output.shapes {
+                if let egui::epaint::Shape::Text(text) = &shape.shape
+                    && !text.galley.text().is_empty()
+                {
+                    let rect = text.visual_bounding_rect();
+                    // Sichtbar ist nur, was im Clip-Bereich liegt; der darf
+                    // nicht über den Fensterrand hinausreichen.
+                    let visible = rect.intersect(shape.clip_rect);
+                    assert!(
+                        !visible.is_positive() || visible.right() <= size.x + 1.0,
+                        "{name}: Text ragt aus dem Fenster: {:?} {rect:?}",
+                        text.galley.text()
+                    );
+                    // Ganz rechts in jeder Matrixzeile stehen M und S: Passen
+                    // sie, passen auch alle 16 Steps davor.
+                    if matches!(text.galley.text(), "M" | "S")
+                        && rect.center().x < matrix.right() + 60.0
+                    {
+                        assert!(
+                            rect.right() <= matrix.right() + 1.0,
+                            "{name}: Matrixzeile zu breit, {:?} bei {rect:?}, Matrix {matrix:?}",
+                            text.galley.text()
+                        );
+                    }
+                }
+            }
+            drop(app);
+            let _ = std::fs::remove_file(autosave);
+        }
+    }
+
     fn test_app(name: &str) -> (eframe::egui::Context, super::KlausApp, std::path::PathBuf) {
         let ctx = eframe::egui::Context::default();
         let cc = eframe::CreationContext::_new_kittest(ctx.clone());
@@ -852,6 +992,10 @@ mod tests {
         let autosave =
             std::env::temp_dir().join(format!("klaus-{name}-test-{}.json", std::process::id()));
         app.autosave_path = autosave.clone();
+        // Einstellungen des Rechners weder lesen noch überschreiben.
+        app.settings = crate::library::AppSettings::default();
+        app.settings_path = autosave.with_extension("settings.json");
+        ctx.set_zoom_factor(1.0);
         app.project = crate::model::Project::demo();
         (ctx, app, autosave)
     }
@@ -926,6 +1070,37 @@ mod tests {
         drop(app);
         let _ = std::fs::remove_file(autosave);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn ui_size_is_clamped_and_remembered() {
+        let (ctx, mut app, autosave) = test_app("ui-zoom");
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1440.0, 900.0),
+            )),
+            ..Default::default()
+        };
+        // Wie Strg + im laufenden Programm.
+        ctx.set_zoom_factor(1.2);
+        let _ = ctx.run(input.clone(), |ctx| app.sync_ui_zoom(ctx));
+        assert!((app.settings.ui_zoom - 1.2).abs() < 0.001);
+        let stored = crate::library::load_settings(&app.settings_path);
+        assert!(
+            (stored.ui_zoom - 1.2).abs() < 0.001,
+            "gespeichert: {stored:?}"
+        );
+        // Zu groß wird auf 150 % begrenzt.
+        ctx.set_zoom_factor(3.0);
+        let _ = ctx.run(input.clone(), |ctx| app.sync_ui_zoom(ctx));
+        let _ = ctx.run(input, |_| {});
+        assert!((ctx.zoom_factor() - crate::library::UI_ZOOM_MAX).abs() < 0.001);
+        assert!((app.settings.ui_zoom - crate::library::UI_ZOOM_MAX).abs() < 0.001);
+        let settings_path = app.settings_path.clone();
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+        let _ = std::fs::remove_file(settings_path);
     }
 
     #[test]
