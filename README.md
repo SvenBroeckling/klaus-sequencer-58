@@ -8,7 +8,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 > „Warum nur einen? Alle brauchen zwei 303s.“  
 > — Klaus, vermutlich während einer völlig sachlichen Budgetbesprechung
 
-[![Version](https://img.shields.io/badge/version-1.0.0-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
 [![Rust](https://img.shields.io/badge/Rust-1.89%2B-cyan)](https://www.rust-lang.org/)
 [![Plattform](https://img.shields.io/badge/platform-Windows-57d2d2)](#systemanforderungen)
 [![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--or--later-9d69e3)](#lizenz)
@@ -18,6 +18,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 
 - [Was ist K.L.A.U.S.?](#was-ist-klaus)
 - [Projektstatus](#projektstatus)
+- [Neu in v1.1](#neu-in-v11)
 - [Neu in v1.0](#neu-in-v10)
 - [Neu in v0.13](#neu-in-v013)
 - [Download und Start](#download-und-start)
@@ -63,6 +64,14 @@ Das Resultat soll sowohl ein **Live-Instrument** als auch ein **Kompositionssequ
 K.L.A.U.S. ist mit **v1.0** erwachsen geworden, zumindest so erwachsen, wie ein Sequencer mit Kaffeetasse werden kann: Er lässt sich installieren, öffnet Projekte per Doppelklick und bringt Beispiele mit. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, bedingte Trigger, Ratchets, Live-Skips, Arpeggiator mit Presets, Geräteprofile für Drumcomputer, MIDI-Clock, Reihen- und Szenengenerator, Performance Capture, Composer mit Markern und CC-Automation sowie MIDI-Import und -Export sind real implementiert. Ein eigener Sequencer-Thread plant alle Noten und Clock-Pulse mit exakten Zeitpunkten. Das ist keine statische Designstudie.
 
 Gleichzeitig gilt: Auch v1.0 ist kein sicherheitskritisches Bühnenbetriebssystem für eine Marsmission. Vor einem Konzert sollte mensch das Setup mit dem eigenen MIDI-Interface und den verwendeten Instrumenten testen.
+
+## Neu in v1.1
+
+`v1.1.0` bringt K.L.A.U.S. auf kleine Touch-Bildschirme.
+
+- **[Kompaktes Layout](#kleine-bildschirme-und-skalierung):** Auf einem 12-Zoll-Convertible bei 150 oder 200 % Windows-Skalierung passt jetzt alles: Die MIDI-Leiste klappt ein, die Matrix zeigt alle acht Reihen, und das Piano-Roll macht Platz. Das Mindestfenster ist auf 900 × 600 geschrumpft.
+- **UI-Größe:** 80 bis 150 % zusätzlich zur Windows-Skalierung, mit Strg + / - / 0 oder im INFO-Fenster.
+- **[Touch-Gesten](#touch-gesten):** Steps per Wischen malen, langes Drücken statt Rechtsklick, Spreizen zum Zoomen und Doppeltipp zum Einpassen.
 
 ## Neu in v1.0
 
