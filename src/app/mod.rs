@@ -16,8 +16,8 @@ use crate::midi_export::export_song;
 use crate::model::{
     ArpMode, ClipTransition, DeviceProfile, Direction, DrumNote, GeneratorRole,
     LaneGeneratorConfig, LaneKind, MidiClockMode, MusicalScale, NoteEvent, PerformanceAction,
-    PerformanceEvent, PerformanceLoop, Project, STEPS_PER_LANE, SceneLaunchQuantization,
-    SongClipSource, Step, StepDivision, StepState, TrigCondition,
+    PerformanceEvent, PerformanceLoop, Project, STEPS_PER_LANE, SceneLaunchQuantization, SongClip,
+    SongClipSource, SongMarker, Step, StepDivision, StepState, TrigCondition,
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
 use crate::presets::{ArpPreset, PresetLibrary, default_preset_path, load_presets, save_presets};
@@ -138,6 +138,11 @@ pub struct KlausApp {
     device_status: String,
     piano_roll_status: String,
     selected_song_clip: Option<usize>,
+    selected_song_marker: Option<usize>,
+    /// Pixel pro Takt in der Composer-Zeitleiste.
+    composer_zoom: f32,
+    /// Zuletzt angetippter Takt; Ziel für neue Marker und „AB CURSOR“.
+    composer_cursor_bar: u32,
 }
 
 impl KlausApp {
@@ -352,6 +357,9 @@ impl KlausApp {
             device_status: String::new(),
             piano_roll_status: String::new(),
             selected_song_clip: composer_capture.then_some(1),
+            selected_song_marker: None,
+            composer_zoom: composer::DEFAULT_ZOOM,
+            composer_cursor_bar: 0,
         }
     }
 }
@@ -1114,6 +1122,101 @@ mod tests {
         drop(app);
         let _ = std::fs::remove_file(autosave);
         let _ = std::fs::remove_file(presets);
+    }
+
+    #[test]
+    fn composer_timeline_zooms_shows_markers_and_reacts_to_clicks() {
+        use eframe::egui::{Event, PointerButton, Pos2, RawInput, Rect, epaint::Shape, vec2};
+        let (ctx, mut app, autosave) = test_app("composer-timeline");
+        let scene_id = app.project.scenes[0].id;
+        app.project.song_clips.clear();
+        for (name, bars) in [("INTRO", 4), ("HAUPTTEIL", 8)] {
+            let clip = app
+                .project
+                .add_song_clip(crate::model::SongClipSource::Scene { scene_id });
+            app.project.song_clips[clip].name = name.to_owned();
+            app.project.song_clips[clip].bars = bars;
+            app.project.song_clips[clip].repeats = 1;
+        }
+        app.project.add_song_marker(4, "Drop");
+        app.composer_open = true;
+        app.selected_song_clip = None;
+
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0));
+        let frame = |ctx: &eframe::egui::Context, app: &mut super::KlausApp, events| {
+            let output = ctx.run(
+                RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.composer_window(ctx),
+            );
+            output
+                .shapes
+                .into_iter()
+                .filter_map(|shape| match shape.shape {
+                    Shape::Text(text) => Some((text.galley.text().to_owned(), text.pos)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let find = |texts: &[(String, Pos2)], needle: &str| {
+            texts
+                .iter()
+                .find(|(text, _)| text.contains(needle))
+                .map(|(_, pos)| *pos)
+                .unwrap_or_else(|| panic!("{needle} fehlt: {texts:?}"))
+        };
+
+        let mut texts = Vec::new();
+        for _ in 0..3 {
+            texts = frame(&ctx, &mut app, Vec::new());
+        }
+        // Der Marker auf Takt 5 sitzt genau am Beginn des zweiten Clips
+        // (Marker-Text 6 px, Clip-Text 1 + 8 px hinter der Taktlinie).
+        let drop_x = find(&texts, "DROP").x;
+        let main_x = find(&texts, "HAUPTTEIL").x;
+        assert!((drop_x - (main_x - 3.0)).abs() < 0.5, "{drop_x} / {main_x}");
+        let gap_default = find(&texts, "HAUPTTEIL").x - find(&texts, "INTRO").x;
+        assert!((gap_default - 4.0 * super::composer::DEFAULT_ZOOM).abs() < 0.5);
+
+        // Doppelter Zoom: der zweite Clip rückt doppelt so weit nach rechts.
+        app.composer_zoom = 2.0 * super::composer::DEFAULT_ZOOM;
+        for _ in 0..2 {
+            texts = frame(&ctx, &mut app, Vec::new());
+        }
+        let gap_zoomed = find(&texts, "HAUPTTEIL").x - find(&texts, "INTRO").x;
+        assert!(
+            (gap_zoomed - 2.0 * gap_default).abs() < 0.5,
+            "{gap_default} → {gap_zoomed}"
+        );
+
+        // Klick mitten in den zweiten Clip: Clip gewählt, Cursor auf dessen Takt.
+        let target = find(&texts, "HAUPTTEIL") + vec2(4.0 * app.composer_zoom, 20.0);
+        let click = |pressed| Event::PointerButton {
+            pos: target,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        frame(&ctx, &mut app, vec![Event::PointerMoved(target)]);
+        frame(&ctx, &mut app, vec![click(true)]);
+        frame(&ctx, &mut app, vec![click(false)]);
+        assert_eq!(app.selected_song_clip, Some(1));
+        assert_eq!(app.composer_cursor_bar, 8);
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn ruler_labels_never_crowd_each_other() {
+        for zoom in [4.0, 6.0, 12.0, 24.0, 48.0, 96.0] {
+            let step = super::composer::ruler_step(zoom);
+            assert!(step as f32 * zoom >= 36.0, "Zoom {zoom}: Schritt {step}");
+        }
+        assert_eq!(super::composer::ruler_step(96.0), 1);
     }
 
     #[test]

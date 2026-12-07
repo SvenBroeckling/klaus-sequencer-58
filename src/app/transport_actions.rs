@@ -34,6 +34,12 @@ impl KlausApp {
         self.flush_transport();
     }
 
+    pub(super) fn start_song_playback_at(&mut self, pulse: u64) {
+        self.transport
+            .start_song_playback_at(&mut self.project, pulse);
+        self.flush_transport();
+    }
+
     pub(super) fn start_song_playback(&mut self) {
         self.transport.start_song_playback(&mut self.project);
         self.flush_transport();

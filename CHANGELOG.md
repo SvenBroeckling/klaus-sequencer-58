@@ -1,6 +1,13 @@
 # Changelog
 
-## Unveröffentlicht – auf dem Weg zu 0.11
+## Unveröffentlicht – auf dem Weg zu 0.12
+
+- Composer-Fahrplan als zeitproportionale Zeitleiste mit Taktlineal, Cursor und Abspielposition
+- Zoom mit **-**, **+** und **EINPASSEN**; die Linealbeschriftung passt sich dem Zoom an
+- benannte Abschnittsmarker im Composer, gespeichert im Projekt; setzen, umbenennen, verschieben, löschen
+- Songwiedergabe **AB CURSOR** und **AB MARKER**: aktiviert den Clip an dieser Stelle und holt Take-Ereignisse bis dorthin nach
+
+## 0.11 (unveröffentlicht) – Klaus würfelt mit Bedingungen
 
 - Oberfläche aus der 4.200 Zeilen langen `src/app.rs` in 14 Module unter `src/app/` aufgeteilt, eins pro Panel bzw. Aufgabe; Code und Verhalten unverändert
 - bedingte A:B-Trigger pro Step (B von 2 bis 8): Der Step spielt nur im A-ten von je B Durchläufen seiner Kette; wirkt gleich in Live-Wiedergabe und MIDI-Export

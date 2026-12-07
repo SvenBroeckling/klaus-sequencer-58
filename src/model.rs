@@ -818,6 +818,21 @@ pub enum ClipTransition {
     Restart,
 }
 
+/// Benannter Abschnittsmarker im Composer, etwa „INTRO“ oder „BREAK“.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SongMarker {
+    pub id: usize,
+    /// Takt ab Songbeginn, bei 0 beginnend.
+    pub bar: u32,
+    pub name: String,
+}
+
+impl SongMarker {
+    pub fn pulse(&self) -> u64 {
+        u64::from(self.bar) * 96
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SongClip {
     pub id: usize,
@@ -867,6 +882,8 @@ pub struct Project {
     pub active_performance_take: usize,
     #[serde(default)]
     pub song_clips: Vec<SongClip>,
+    #[serde(default)]
+    pub song_markers: Vec<SongMarker>,
     #[serde(default)]
     pub generation_plan: GenerationPlan,
 }
@@ -977,6 +994,7 @@ impl Project {
             performance_takes: Vec::new(),
             active_performance_take: 0,
             song_clips: Vec::new(),
+            song_markers: Vec::new(),
             generation_plan: GenerationPlan::default(),
         };
         project.ensure_patterns();
@@ -1109,6 +1127,61 @@ impl Project {
 
     pub fn song_length_pulses(&self) -> u64 {
         self.song_clips.iter().map(SongClip::total_pulses).sum()
+    }
+
+    /// Erster Puls jedes Clips im Fahrplan.
+    pub fn song_clip_starts(&self) -> Vec<u64> {
+        let mut start = 0;
+        self.song_clips
+            .iter()
+            .map(|clip| {
+                let current = start;
+                start += clip.total_pulses();
+                current
+            })
+            .collect()
+    }
+
+    /// Setzt einen Marker; ein Marker auf demselben Takt wird umbenannt statt
+    /// verdoppelt. Liefert die Position in der nach Takt sortierten Liste.
+    pub fn add_song_marker(&mut self, bar: u32, name: &str) -> usize {
+        let name = name
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_uppercase();
+        if let Some(existing) = self
+            .song_markers
+            .iter_mut()
+            .find(|marker| marker.bar == bar)
+        {
+            if !name.is_empty() {
+                existing.name = name;
+            }
+        } else {
+            let id = self
+                .song_markers
+                .iter()
+                .map(|marker| marker.id)
+                .max()
+                .map_or(0, |id| id + 1);
+            let name = if name.is_empty() {
+                format!("MARKER {:02}", self.song_markers.len() + 1)
+            } else {
+                name
+            };
+            self.song_markers.push(SongMarker { id, bar, name });
+        }
+        self.sort_song_markers();
+        self.song_markers
+            .iter()
+            .position(|marker| marker.bar == bar)
+            .unwrap_or(0)
+    }
+
+    pub fn sort_song_markers(&mut self) {
+        self.song_markers
+            .sort_by_key(|marker| (marker.bar, marker.id));
     }
 
     pub fn add_scene_timeline_entry(&mut self, scene_id: usize) -> Result<usize, String> {
