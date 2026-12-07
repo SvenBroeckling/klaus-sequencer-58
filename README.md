@@ -451,7 +451,7 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 |---|---|---|
 | **v0.9.6** ✅ | Klaus räumt die Fahrpläne auf | Dokumentation, Changelog und Roadmap auf den tatsächlichen Stand bringen |
 | **v0.10** ✅ | Klaus bekommt ein eigenes Uhrwerk | Transport, Songwiedergabe, Szenen-Timeline und Take-Playback aus `app.rs` in ein eigenständiges, testbares Modul lösen; eigener Sequencer-Thread mit Lookahead-Scheduler, der Noten und Clock-Pulse zu ihren exakten Zeitpunkten plant; Oberfläche sendet nur noch Befehle und liest einen Zustands-Snapshot; Headless-Timingtests und Praxistest mit virtuellem MIDI-Port und echter Hardware |
-| **v0.11** | Klaus würfelt mit Bedingungen | Bedingte Trigger in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
+| **v0.11** | Klaus würfelt mit Bedingungen | Bedingte Trigger als A:B-Zyklen (z. B. 1:2, 3:4) in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
 | **v0.12** | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
 | **v0.13** | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
 | **v1.0** | Klaus geht auf Tour | Installer und Codesignierung; Projektbrowser; Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
@@ -522,7 +522,7 @@ K.L.A.U.S. trennt musikalische Daten, Timing, MIDI, Persistenz und Oberfläche:
 | `src/midi_export.rs` | Standard-MIDI-File-Export (Type 1, 480 PPQ) mit eingebautem Validator |
 | `src/generator.rs` | deterministische, tonale und rollenbasierte Motiverzeugung |
 | `src/persistence.rs` | atomisches Autosave und Wiederherstellung |
-| `src/app.rs` | Zustandsführung und egui-Oberfläche |
+| `src/app/` | egui-Oberfläche: `mod.rs` mit Zustand und Frame-Ablauf, je ein Modul für Leisten, Matrix, Piano-Roll, Inspector, Generator, Szenen-Timeline, Performance, Composer, Info, Projektdateien, Transportbedienung, MIDI-Eingang und gemeinsame Beschriftungen |
 | `src/theme.rs` | Farben, Abstände und visuelle Sprache |
 
 ### Timing
