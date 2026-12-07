@@ -226,3 +226,17 @@ pub(super) fn touch_target(ui: &mut egui::Ui, label: &str) -> egui::Response {
     }
     response
 }
+
+/// Touchfreundlicher Auswahlknopf, etwa für IMMER / A:B im Inspector.
+pub(super) fn touch_choice(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
+    ui.add_sized(
+        [100.0, 36.0],
+        egui::Button::new(RichText::new(label).size(11.0))
+            .selected(selected)
+            .fill(if selected {
+                theme::PANEL_RAISED
+            } else {
+                theme::PANEL
+            }),
+    )
+}

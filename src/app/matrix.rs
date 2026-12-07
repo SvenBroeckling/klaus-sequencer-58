@@ -108,6 +108,7 @@ impl KlausApp {
                                     if response.clicked() {
                                         self.selected_lane = lane_index;
                                         self.selected_step = step_index;
+                                        self.selection_anchor = None;
                                         match self.mode {
                                             WorkMode::Edit => {
                                                 let default_pitch = if lane_kind == LaneKind::Melody
