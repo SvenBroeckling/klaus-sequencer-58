@@ -818,6 +818,103 @@ pub enum ClipTransition {
     Restart,
 }
 
+/// Ein Punkt einer Automationskurve: Songposition in Pulsen und CC-Wert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutomationPoint {
+    pub pulse: u64,
+    pub value: u8,
+}
+
+/// CC-Automationsspur im Composer: eine Kurve über den ganzen Song, die eine
+/// Controller-Nummer auf dem MIDI-Kanal einer Kette steuert. Zwischen den
+/// Punkten wird linear interpoliert, vor dem ersten und nach dem letzten Punkt
+/// gilt dessen Wert.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutomationLane {
+    pub id: usize,
+    /// Stabile ID der Kette, deren MIDI-Kanal die Spur nutzt.
+    pub chain_id: usize,
+    pub controller: u8,
+    pub points: Vec<AutomationPoint>,
+}
+
+impl AutomationLane {
+    /// Wert der Kurve an einer Songposition; `None` ohne Punkte.
+    pub fn value_at(&self, pulse: u64) -> Option<u8> {
+        let first = self.points.first()?;
+        if pulse <= first.pulse {
+            return Some(first.value);
+        }
+        for pair in self.points.windows(2) {
+            let (left, right) = (pair[0], pair[1]);
+            if pulse <= right.pulse {
+                let span = (right.pulse - left.pulse).max(1) as f64;
+                let t = (pulse - left.pulse) as f64 / span;
+                let value =
+                    f64::from(left.value) + (f64::from(right.value) - f64::from(left.value)) * t;
+                return Some(value.round().clamp(0.0, 127.0) as u8);
+            }
+        }
+        self.points.last().map(|point| point.value)
+    }
+
+    /// Setzt einen Punkt; auf derselben Position wird der Wert ersetzt.
+    /// Liefert den Index des Punkts in der sortierten Liste.
+    pub fn set_point(&mut self, pulse: u64, value: u8) -> usize {
+        let value = value.min(127);
+        match self.points.iter().position(|point| point.pulse == pulse) {
+            Some(index) => {
+                self.points[index].value = value;
+                index
+            }
+            None => {
+                let index = self.points.partition_point(|point| point.pulse < pulse);
+                self.points.insert(index, AutomationPoint { pulse, value });
+                index
+            }
+        }
+    }
+
+    /// Verschiebt einen Punkt und hält die Liste sortiert. Landet er auf einem
+    /// anderen Punkt, ersetzt er ihn. Liefert den neuen Index.
+    pub fn move_point(&mut self, index: usize, pulse: u64, value: u8) -> Option<usize> {
+        if index >= self.points.len() {
+            return None;
+        }
+        self.points.remove(index);
+        Some(self.set_point(pulse, value))
+    }
+
+    pub fn remove_point(&mut self, index: usize) -> bool {
+        if index < self.points.len() {
+            self.points.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Gebräuchliche Bezeichnung einer CC-Nummer für die Anzeige.
+pub fn controller_name(controller: u8) -> Option<&'static str> {
+    Some(match controller {
+        1 => "MODULATION",
+        2 => "BREATH",
+        5 => "PORTAMENTO TIME",
+        7 => "VOLUME",
+        10 => "PAN",
+        11 => "EXPRESSION",
+        64 => "SUSTAIN",
+        71 => "RESONANZ",
+        72 => "RELEASE",
+        73 => "ATTACK",
+        74 => "CUTOFF",
+        91 => "REVERB",
+        93 => "CHORUS",
+        _ => return None,
+    })
+}
+
 /// Benannter Abschnittsmarker im Composer, etwa „INTRO“ oder „BREAK“.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SongMarker {
@@ -884,6 +981,8 @@ pub struct Project {
     pub song_clips: Vec<SongClip>,
     #[serde(default)]
     pub song_markers: Vec<SongMarker>,
+    #[serde(default)]
+    pub automation_lanes: Vec<AutomationLane>,
     #[serde(default)]
     pub generation_plan: GenerationPlan,
 }
@@ -995,6 +1094,7 @@ impl Project {
             active_performance_take: 0,
             song_clips: Vec::new(),
             song_markers: Vec::new(),
+            automation_lanes: Vec::new(),
             generation_plan: GenerationPlan::default(),
         };
         project.ensure_patterns();
@@ -1177,6 +1277,31 @@ impl Project {
             .iter()
             .position(|marker| marker.bar == bar)
             .unwrap_or(0)
+    }
+
+    /// Legt eine neue, leere Automationsspur an und liefert ihren Index.
+    pub fn add_automation_lane(&mut self, chain_id: usize, controller: u8) -> usize {
+        let id = self
+            .automation_lanes
+            .iter()
+            .map(|lane| lane.id)
+            .max()
+            .map_or(0, |id| id + 1);
+        self.automation_lanes.push(AutomationLane {
+            id,
+            chain_id,
+            controller: controller.min(127),
+            points: Vec::new(),
+        });
+        self.automation_lanes.len() - 1
+    }
+
+    /// MIDI-Kanal (1–16) der Kette einer Automationsspur, falls es sie noch gibt.
+    pub fn automation_channel(&self, lane: &AutomationLane) -> Option<u8> {
+        self.chains
+            .iter()
+            .find(|chain| chain.id == lane.chain_id)
+            .map(|chain| chain.route.channel.clamp(1, 16))
     }
 
     pub fn sort_song_markers(&mut self) {

@@ -449,3 +449,56 @@ fn song_markers_stay_sorted_unique_per_bar_and_named() {
     assert_eq!(project.song_markers.len(), 2);
     assert_eq!(project.song_markers[1].name, "DROP");
 }
+
+#[test]
+fn automation_curves_interpolate_and_keep_points_sorted() {
+    use klaus_sequencer_58::model::{AutomationLane, controller_name};
+    let mut lane = AutomationLane {
+        id: 0,
+        chain_id: 0,
+        controller: 74,
+        points: Vec::new(),
+    };
+    assert_eq!(lane.value_at(0), None);
+    lane.set_point(96, 100);
+    lane.set_point(0, 0);
+    assert_eq!(lane.value_at(0), Some(0));
+    assert_eq!(lane.value_at(48), Some(50));
+    assert_eq!(lane.value_at(96), Some(100));
+    assert_eq!(
+        lane.value_at(5000),
+        Some(100),
+        "nach dem letzten Punkt bleibt der Wert"
+    );
+
+    // Gleiche Position ersetzt; Verschieben sortiert neu.
+    assert_eq!(lane.set_point(96, 127), 1);
+    assert_eq!(lane.points.len(), 2);
+    assert_eq!(lane.move_point(0, 192, 10), Some(1));
+    assert_eq!(lane.points[0].pulse, 96);
+    assert_eq!(
+        lane.value_at(0),
+        Some(127),
+        "vor dem ersten Punkt gilt dessen Wert"
+    );
+    assert!(lane.remove_point(0));
+    assert!(!lane.remove_point(5));
+    assert_eq!(controller_name(74), Some("CUTOFF"));
+    assert_eq!(controller_name(3), None);
+}
+
+#[test]
+fn projects_without_automation_still_load() {
+    let mut value = serde_json::to_value(Project::demo()).expect("Projekt");
+    value
+        .as_object_mut()
+        .expect("Objekt")
+        .remove("automation_lanes");
+    value
+        .as_object_mut()
+        .expect("Objekt")
+        .remove("song_markers");
+    let project: Project = serde_json::from_value(value).expect("ohne Automation");
+    assert!(project.automation_lanes.is_empty());
+    assert!(project.song_markers.is_empty());
+}

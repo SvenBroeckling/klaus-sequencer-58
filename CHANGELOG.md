@@ -6,6 +6,10 @@
 - Zoom mit **-**, **+** und **EINPASSEN**; die Linealbeschriftung passt sich dem Zoom an
 - benannte Abschnittsmarker im Composer, gespeichert im Projekt; setzen, umbenennen, verschieben, löschen
 - Songwiedergabe **AB CURSOR** und **AB MARKER**: aktiviert den Clip an dieser Stelle und holt Take-Ereignisse bis dorthin nach
+- CC-Automationsspuren im Composer: beliebig viele Spuren, je Kette und CC-Nummer, mit Punkten und linearen Verläufen über den ganzen Song
+- Punkte per Tipp setzen (auf Sechzehntel gerastet), ziehen, genau einstellen und löschen; Ziehen nur in den Spuren, damit die Zeitleiste per Wischen scrollbar bleibt
+- Wiedergabe pulsgenau über den Sequencer-Thread, nur bei Wertänderung; beim Start erhält jedes Ziel sofort seinen aktuellen Wert
+- MIDI-Export schreibt die Automation als Control-Change-Ereignisse in die Spur der jeweiligen Kette
 
 ## 0.11 (unveröffentlicht) – Klaus würfelt mit Bedingungen
 

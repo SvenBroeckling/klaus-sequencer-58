@@ -11,6 +11,15 @@ impl KlausApp {
                 TransportOutput::Realtime { status, .. } => {
                     self.midi.schedule_realtime(Instant::now(), status);
                 }
+                TransportOutput::ControlChange {
+                    channel,
+                    controller,
+                    value,
+                    ..
+                } => {
+                    self.midi
+                        .schedule(Instant::now(), control_change(channel, controller, value));
+                }
             }
         }
     }

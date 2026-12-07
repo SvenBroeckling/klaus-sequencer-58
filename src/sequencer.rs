@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use crate::arpeggiator::{ArpNote, Arpeggiator};
 use crate::engine::{StepTrigger, division_seconds, step_fires};
-use crate::midi::{ClockMessage, MidiSender, note_off, note_on};
+use crate::midi::{ClockMessage, MidiSender, control_change, note_off, note_on};
 use crate::model::{LaneKind, MidiClockMode, Project, StepState};
 use crate::transport::{Transport, TransportOutput};
 
@@ -286,6 +286,16 @@ fn push_transport_outputs(
                 at,
                 data: [status, 0, 0],
                 len: 1,
+            },
+            TransportOutput::ControlChange {
+                channel,
+                controller,
+                value,
+                ..
+            } => PlannedMidi::Message {
+                at,
+                data: control_change(channel, controller, value),
+                len: 3,
             },
         });
     }
@@ -803,6 +813,44 @@ mod tests {
             assert!((time - expected).abs() < 1e-6, "{time} statt {expected}");
         }
         assert_eq!(always, 4);
+    }
+
+    #[test]
+    fn automation_ramp_is_planned_on_the_pulse_grid() {
+        let mut core = core(MidiClockMode::Internal);
+        let scene_id = core.project.scenes[0].id;
+        let clip = core
+            .project
+            .add_song_clip(SongClipSource::Scene { scene_id });
+        core.project.song_clips[clip].bars = 2;
+        let chain_id = core.project.chains[0].id;
+        let channel = core.project.chains[0].route.channel;
+        let lane = core.project.add_automation_lane(chain_id, 74);
+        core.project.automation_lanes[lane].set_point(0, 0);
+        core.project.automation_lanes[lane].set_point(96, 96);
+        core.transport.start_song_playback(&mut core.project);
+        // Startwert geht beim Start über die Oberfläche raus; hier nur die Kurve.
+        core.transport.take_outputs();
+        let t0 = Instant::now();
+        let planned = run(&mut core, t0, 2.5);
+
+        let ccs: Vec<(f64, u8)> = planned
+            .iter()
+            .filter_map(|item| match item {
+                PlannedMidi::Message { at, data, .. }
+                    if data[0] == 0xB0 | (channel - 1) && data[1] == 74 =>
+                {
+                    Some((seconds_since(t0, *at), data[2]))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ccs.len(), 96, "ein CC pro Puls bis zum letzten Punkt");
+        for (time, value) in &ccs {
+            // 120 BPM: Puls n liegt bei n/48 s, und Wert n gehört zu Puls n.
+            let expected = f64::from(*value) / 48.0;
+            assert!((time - expected).abs() < 1e-6, "CC {value} bei {time} s");
+        }
     }
 
     #[test]
