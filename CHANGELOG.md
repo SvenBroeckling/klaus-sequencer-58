@@ -10,6 +10,10 @@
 - Punkte per Tipp setzen (auf Sechzehntel gerastet), ziehen, genau einstellen und löschen; Ziehen nur in den Spuren, damit die Zeitleiste per Wischen scrollbar bleibt
 - Wiedergabe pulsgenau über den Sequencer-Thread, nur bei Wertänderung; beim Start erhält jedes Ziel sofort seinen aktuellen Wert
 - MIDI-Export schreibt die Automation als Control-Change-Ereignisse in die Spur der jeweiligen Kette
+- Performance-Takes taktweise bearbeiten: Bereich wählen (von/bis, = BLOCK, = GANZER TAKE), **KOPIEREN**, **BEREICH ENTFERNEN**
+- **EINFÜGEN** schiebt den Rest des Takes samt Stop und Wiederholungsblock nach hinten; **ÜBERLAGERN** mischt ohne Verschieben und ohne Dubletten
+- die Take-Zwischenablage gilt über Takes hinweg; Transport-Start und -Stop werden nie mitkopiert
+- Zoom für die Take-Zeitleiste (**-**, **+**, **EINPASSEN**), bei Vergrößerung waagerecht scrollbar
 
 ## 0.11 (unveröffentlicht) – Klaus würfelt mit Bedingungen
 

@@ -9,5 +9,6 @@ pub mod persistence;
 pub mod presets;
 pub mod sequencer;
 pub mod step_edit;
+pub mod take_edit;
 pub mod theme;
 pub mod transport;

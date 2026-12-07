@@ -343,6 +343,8 @@ Die Timeline wird in der Projektdatei und im Autosave gespeichert. Seit v0.8 dar
 
 Oberhalb der Ereignisliste liegt eine grafische 24-PPQN-Spur. Ihre Marker lassen sich per Maus oder Touch verschieben. Ein optionaler Wiederholungsblock definiert Start, Ende und zwei bis sechzehn Durchläufe. Beim erneuten Durchlauf setzt K.L.A.U.S. die temporären Performance-Zustände reproduzierbar zurück und spielt den markierten Abschnitt erneut. Der Songmodus ist damit noch keine kleine Raumfahrtbehörde, besitzt aber erstmals einen brauchbaren Fahrplan und mehrere Klemmbretter.
 
+Takes lassen sich taktweise umbauen. Unter der Spur wählt **BEREICH TAKT … BIS …** einen Abschnitt; **= BLOCK** übernimmt den Wiederholungsblock, **= GANZER TAKE** alles. **KOPIEREN** legt den Abschnitt in eine Zwischenablage, die auch beim Wechsel in einen anderen Take erhalten bleibt. Am **ZIEL TAKT** (violette Linie) fügt **EINFÜGEN** ihn ein und schiebt alles Folgende samt Transport-Stop und Wiederholungsblock nach hinten; **ÜBERLAGERN** mischt ihn ohne Verschieben dazu. **BEREICH ENTFERNEN** schneidet einen Abschnitt heraus und schließt die Lücke. Transport-Start und -Stop wandern nie in die Zwischenablage, denn ein Take mit drei Anfängen wäre eher Lyrik als Fahrplan. Mit **-**, **+** und **EINPASSEN** zoomt die Spur; vergrößert lässt sie sich waagerecht scrollen. Bearbeiten geht nur, solange weder aufgenommen noch abgespielt wird.
+
 ## Composer und Songmodus
 
 **COMPOSER** öffnet einen eigenen, frei skalierbaren und vollbildfähigen Arbeitsbereich. Links stehen alle Performance-Takes und Szenen als Bibliothek bereit; ein Antippen fügt die Quelle als Clip in den linearen Fahrplan ein. Der ursprüngliche Take oder die Szene bleibt dabei unangetastet.
