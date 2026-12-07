@@ -29,8 +29,15 @@ impl KlausApp {
                 } else {
                     112.0
                 };
+                let primary_down = ctx.input(|input| input.pointer.primary_down());
+                let painting = self.paint_stroke.is_some_and(|stroke| stroke.painting);
                 let matrix_rows = egui::ScrollArea::vertical()
                     .id_salt("chain_matrix_rows")
+                    // Während eines Malstrichs scrollt Wischen nicht mit.
+                    .scroll_source(egui::containers::scroll_area::ScrollSource {
+                        drag: !painting,
+                        ..Default::default()
+                    })
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         for lane_index in 0..self.project.lanes.len() {
@@ -119,7 +126,16 @@ impl KlausApp {
                                             .fill(fill)
                                             .stroke(stroke),
                                     );
-                                    if response.clicked() {
+                                    self.paint_over(
+                                        ui,
+                                        &response,
+                                        lane_index,
+                                        step_index,
+                                        primary_down,
+                                    );
+                                    let stroke_painted =
+                                        self.paint_stroke.is_some_and(|stroke| stroke.painting);
+                                    if response.clicked() && !stroke_painted {
                                         self.selected_lane = lane_index;
                                         self.selected_step = step_index;
                                         self.selection_anchor = None;
@@ -208,23 +224,112 @@ impl KlausApp {
                         ui.horizontal(|ui| {
                             ui.label(
                                 RichText::new(match self.mode {
-                                    WorkMode::Edit => "Tippen: Step aktivieren · Rechtsklick: Skip",
-                                    WorkMode::Perform => "Tippen: temporärer Live-Skip",
+                                    WorkMode::Edit => {
+                                        "Tippen: Step an/aus · Wischen: mehrere Steps · Lang drücken oder Rechtsklick: Skip"
+                                    }
+                                    WorkMode::Perform => {
+                                        "Tippen oder Wischen: temporärer Live-Skip"
+                                    }
                                 })
                                 .color(theme::MUTED)
                                 .size(9.0),
                             );
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let scene = self
+                                    .project
+                                    .active_scene
+                                    .and_then(|index| self.project.scenes.get(index))
+                                    .map_or_else(
+                                        || "KEINE SZENE".to_owned(),
+                                        |scene| scene.name.to_uppercase(),
+                                    );
                                 ui.label(
-                                    RichText::new("SCENE 04 · NIGHT DRIVE")
-                                        .color(theme::ACID)
-                                        .size(9.0),
+                                    RichText::new(format!(
+                                        "{scene} · {}",
+                                        self.project.title.to_uppercase()
+                                    ))
+                                    .color(theme::ACID)
+                                    .size(9.0),
                                 );
                             });
                         });
                     });
+                if !primary_down {
+                    self.paint_stroke = None;
+                }
                 (matrix_rows.content_size.y, matrix_rows.inner_rect.height())
             })
             .inner
+    }
+
+    /// Malen per Wischen: Der Druck auf einen Step merkt sich den Zielzustand
+    /// (Gegenteil des Steps), jeder weitere Step derselben Zeile unter dem
+    /// Finger bekommt ihn. Bleibt es bei einem Step, ist es ein normaler Tipp.
+    fn paint_over(
+        &mut self,
+        ui: &egui::Ui,
+        response: &egui::Response,
+        lane: usize,
+        step: usize,
+        primary_down: bool,
+    ) {
+        if self.paint_stroke.is_none() && response.is_pointer_button_down_on() {
+            let value = match self.mode {
+                WorkMode::Edit => self.project.lanes[lane].steps[step].state != StepState::Active,
+                WorkMode::Perform => !self.transport.live_skips.contains(&(lane, step)),
+            };
+            self.paint_stroke = Some(PaintStroke {
+                lane,
+                origin: step,
+                value,
+                painting: false,
+                visited: [false; STEPS_PER_LANE],
+            });
+        }
+        let Some(mut stroke) = self.paint_stroke else {
+            return;
+        };
+        if !primary_down
+            || stroke.lane != lane
+            || step == stroke.origin
+            || stroke.visited[step]
+            || !ui.rect_contains_pointer(response.rect)
+        {
+            return;
+        }
+        if !stroke.painting {
+            stroke.painting = true;
+            stroke.visited[stroke.origin] = true;
+            self.paint_step(lane, stroke.origin, stroke.value);
+        }
+        stroke.visited[step] = true;
+        self.paint_step(lane, step, stroke.value);
+        self.paint_stroke = Some(stroke);
+        self.selected_lane = lane;
+        self.selected_step = step;
+        self.selection_anchor = None;
+    }
+
+    fn paint_step(&mut self, lane: usize, step: usize, value: bool) {
+        match self.mode {
+            WorkMode::Edit => {
+                let default_pitch = self.project.lanes[lane].default_pitch();
+                let target = &mut self.project.lanes[lane].steps[step];
+                if value && target.state != StepState::Active {
+                    target.toggle_active(default_pitch);
+                } else if !value && target.state == StepState::Active {
+                    target.state = StepState::Rest;
+                }
+            }
+            WorkMode::Perform => {
+                if self.global_live_skip {
+                    for target_lane in 0..self.project.lanes.len() {
+                        self.set_live_skip(target_lane, step, value);
+                    }
+                } else {
+                    self.set_live_skip(lane, step, value);
+                }
+            }
+        }
     }
 }

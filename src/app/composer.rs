@@ -45,6 +45,7 @@ impl KlausApp {
             .map(|chain| (chain.id, chain.name.clone()))
             .collect();
         let mut automation_hit = TimelineHit::default();
+        let mut pinch_zoom = None;
         let mut add_lane = false;
         let mut remove_lane = false;
         let mut remove_point = false;
@@ -241,6 +242,9 @@ impl KlausApp {
                             timeline_width = ui.available_width();
                             let hit = song_timeline(ui, &view);
                             automation_hit = hit;
+                            if hit.fit {
+                                zoom_action = Some(ZoomAction::Fit);
+                            }
                             if let Some(bar) = hit.bar {
                                 self.composer_cursor_bar = bar;
                             }
@@ -255,6 +259,14 @@ impl KlausApp {
                             }
                         });
                     fit_width = timeline_width;
+                    // Zwei Finger spreizen oder zusammenziehen (auch Touchpad
+                    // und Strg + Mausrad) zoomen die Zeitleiste.
+                    if columns[1].ui_contains_pointer() {
+                        let pinch = columns[1].input(|input| input.zoom_delta());
+                        if (pinch - 1.0).abs() > 0.001 {
+                            pinch_zoom = Some(pinch);
+                        }
+                    }
                     if clips.is_empty() {
                         columns[1].label(
                             RichText::new("TAKE ODER SZENE AUS DER BIBLIOTHEK EINFÜGEN")
@@ -424,6 +436,9 @@ impl KlausApp {
         self.composer_open = open;
         self.selected_song_clip = select_clip;
         self.selected_song_marker = selected_marker;
+        if let Some(factor) = pinch_zoom {
+            self.composer_zoom = (self.composer_zoom * factor).clamp(MIN_ZOOM, MAX_ZOOM);
+        }
         if let Some(action) = zoom_action {
             let total_bars = self.project.song_length_pulses().div_ceil(96).max(1) as f32;
             self.composer_zoom = match action {
@@ -623,6 +638,8 @@ pub(super) struct TimelineView<'a> {
 /// Was in der Zeitleiste angetippt wurde.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) struct TimelineHit {
+    /// Doppeltipp auf Lineal, Marker- oder Clipzeile: Zoom einpassen.
+    pub fit: bool,
     pub bar: Option<u32>,
     pub clip: Option<usize>,
     pub marker: Option<usize>,
@@ -939,6 +956,13 @@ pub(super) fn song_timeline(ui: &mut egui::Ui, view: &TimelineView<'_>) -> Timel
             }
             return hit;
         }
+    }
+    if response.double_clicked()
+        && response
+            .interact_pointer_pos()
+            .is_some_and(|pos| pos.y <= clip_row.bottom())
+    {
+        hit.fit = true;
     }
     if response.clicked()
         && let Some(pos) = response.interact_pointer_pos()

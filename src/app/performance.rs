@@ -46,6 +46,8 @@ impl KlausApp {
         let mut selected_event = self.selected_performance_event;
         let mut take_edit = None;
         let mut zoom_edit = None;
+        // Neue Pixel pro Takt nach Spreizen oder Zusammenziehen.
+        let mut pinch_zoom: Option<f32> = None;
         let mut range_from = self.take_range_start + 1;
         let mut range_to = self.take_range_end.max(self.take_range_start + 1);
         let mut paste_bar = self.take_paste_bar + 1;
@@ -223,10 +225,20 @@ impl KlausApp {
                     let timeline_width = zoom.map_or(ui.available_width(), |pixels_per_bar| {
                         (timeline_max as f32 / 96.0 * pixels_per_bar).max(ui.available_width())
                     });
-                    let (timeline_rect, _) = ui.allocate_exact_size(
+                    // Nur Tipps, kein Ziehen: Wischen scrollt weiter, Marker
+                    // liegen obenauf und bleiben ziehbar.
+                    let (timeline_rect, timeline_response) = ui.allocate_exact_size(
                         egui::vec2(timeline_width, 74.0),
-                        Sense::hover(),
+                        Sense::click(),
                     );
+                    if timeline_response.double_clicked() {
+                        zoom_edit = Some(TakeZoom::Fit);
+                    }
+                    let pinch = ui.input(|input| input.zoom_delta());
+                    if ui.rect_contains_pointer(timeline_rect) && (pinch - 1.0).abs() > 0.001 {
+                        let pixels_per_bar = timeline_rect.width() / (timeline_max as f32 / 96.0);
+                        pinch_zoom = Some(pixels_per_bar * pinch);
+                    }
                     ui.painter().rect_filled(
                         timeline_rect,
                         5.0,
@@ -580,6 +592,9 @@ impl KlausApp {
         self.take_range_start = range_from.max(1) - 1;
         self.take_range_end = range_to.max(range_from);
         self.take_paste_bar = paste_bar.max(1) - 1;
+        if let Some(pixels_per_bar) = pinch_zoom {
+            self.performance_zoom = Some(pixels_per_bar.clamp(8.0, 240.0));
+        }
         if let Some(edit) = zoom_edit {
             self.performance_zoom = match edit {
                 TakeZoom::In => Some(self.performance_zoom.unwrap_or(48.0) * 1.5),

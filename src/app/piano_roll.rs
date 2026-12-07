@@ -6,6 +6,8 @@ use super::*;
 /// Höhe einer Notenzeile. Entspricht der Touch-Zielgröße des Themes; kleinere
 /// Werte würden vom Theme ohnehin auf 44 px vergrößert und die Zeile verschieben.
 const NOTE_ROW_HEIGHT: f32 = 44.0;
+/// Größter Zoom der Notenzeilen per Spreizgeste.
+const PIANO_ROW_ZOOM_MAX: f32 = 2.0;
 
 impl KlausApp {
     pub(super) fn piano_roll(&mut self, ctx: &egui::Context) -> (f32, f32) {
@@ -157,8 +159,14 @@ impl KlausApp {
                 if response.clicked() {
                     self.select_step(step_index, self.range_select || extend_by_modifier);
                 }
+                // Rechtsklick oder langes Drücken erweitert die Auswahl bis
+                // hierher, auch ohne Umschalttaste oder BEREICH.
+                if response.secondary_clicked() {
+                    self.select_step(step_index, true);
+                }
             }
         });
+        let row_height = NOTE_ROW_HEIGHT * self.piano_row_zoom;
         let rows = egui::ScrollArea::vertical()
             .id_salt(scroll_id)
             .auto_shrink([false, false])
@@ -167,7 +175,7 @@ impl KlausApp {
                     let pitch = *pitch;
                     ui.horizontal(|ui| {
                         ui.add_sized(
-                            [label_width, NOTE_ROW_HEIGHT],
+                            [label_width, row_height],
                             egui::Label::new(
                                 RichText::new(row_label).color(theme::MUTED).size(11.0),
                             ),
@@ -186,7 +194,7 @@ impl KlausApp {
                                 Color32::from_rgb(20, 27, 30)
                             };
                             let response = ui.add_sized(
-                                [cell_width, NOTE_ROW_HEIGHT],
+                                [cell_width, row_height],
                                 egui::Button::new("").fill(fill).stroke(if selected {
                                     Stroke::new(1.0_f32, Color32::WHITE)
                                 } else {
@@ -203,6 +211,12 @@ impl KlausApp {
                     });
                 }
             });
+        // Spreizen vergrößert die Notenzeilen für dicke Finger; kleiner als
+        // die Touch-Mindestgröße werden sie nicht.
+        let pinch = ui.input(|input| input.zoom_delta());
+        if ui.rect_contains_pointer(rows.inner_rect) && (pinch - 1.0).abs() > 0.001 {
+            self.piano_row_zoom = (self.piano_row_zoom * pinch).clamp(1.0, PIANO_ROW_ZOOM_MAX);
+        }
         rows.inner_rect.height()
     }
 
