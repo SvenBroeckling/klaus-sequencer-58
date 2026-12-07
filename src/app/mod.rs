@@ -1,0 +1,787 @@
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, Stroke, TextureHandle};
+
+use crate::arpeggiator::{Arpeggiator, build_arp_sequence};
+use crate::engine::next_timed_index;
+use crate::generator::{GenerationMode, generate_lane};
+use crate::midi::{
+    MidiEvent, MidiInputEvent, MidiInputMessage, MidiInputService, MidiService, MidiStatus,
+    NoteInput, decode_note, note_off, note_on, sound_selection_messages,
+};
+use crate::midi_export::export_song;
+use crate::model::{
+    ArpMode, ClipTransition, Direction, GeneratorRole, LaneGeneratorConfig, LaneKind,
+    MidiClockMode, MusicalScale, NoteEvent, PerformanceAction, PerformanceEvent, PerformanceLoop,
+    Project, STEPS_PER_LANE, SceneLaunchQuantization, SongClipSource, Step, StepDivision,
+    StepState,
+};
+use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
+use crate::sequencer::{SequencerCore, SequencerThread, SharedCore, lock};
+use crate::theme;
+use crate::transport::{Transport, TransportOutput};
+
+mod about;
+mod composer;
+mod generator_window;
+mod inspector;
+mod labels;
+mod matrix;
+mod midi_io;
+mod performance;
+mod piano_roll;
+mod project_io;
+mod scene_timeline;
+mod toolbar;
+mod transport_actions;
+
+const PIANO_ROLL_MIN_HEIGHT: f32 = 150.0;
+const PIANO_ROLL_DEFAULT_HEIGHT: f32 = 320.0;
+const MATRIX_MIN_HEIGHT: f32 = 160.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WorkMode {
+    Edit,
+    Perform,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InputMode {
+    Live,
+    ChordCapture,
+    StepRecord,
+    QuantizedLive,
+}
+
+#[derive(Debug, Clone)]
+struct GeneratorPreview {
+    lane: usize,
+    steps: Vec<Step>,
+    seed: u64,
+    mode: GenerationMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GeneratorAction {
+    Generate,
+    Variant,
+    Mutate,
+    Apply,
+    Discard,
+    ResetProfile,
+}
+
+pub struct KlausApp {
+    pub project: Project,
+    transport: Transport,
+    /// Gemeinsamer Zustand mit dem Sequencer-Thread; wird beim ersten Frame angelegt.
+    sequencer_core: Option<SharedCore>,
+    sequencer_thread: Option<SequencerThread>,
+    mode: WorkMode,
+    selected_lane: usize,
+    selected_step: usize,
+    global_live_skip: bool,
+    about_open: bool,
+    splash_texture: TextureHandle,
+    midi: MidiService,
+    midi_ports: Vec<String>,
+    selected_output: Option<String>,
+    midi_status: MidiStatus,
+    autosave_path: PathBuf,
+    last_autosave: Instant,
+    last_saved_json: String,
+    save_status: String,
+    midi_input: MidiInputService,
+    midi_input_ports: Vec<String>,
+    selected_input: Option<String>,
+    midi_input_status: MidiStatus,
+    input_mode: InputMode,
+    midi_thru: bool,
+    capture_notes: BTreeMap<u8, u8>,
+    arp: Arpeggiator,
+    arp_status: String,
+    scene_timeline_open: bool,
+    selected_scene_timeline_entry: Option<usize>,
+    last_external_clock: Option<Instant>,
+    clock_status: String,
+    project_path: Option<PathBuf>,
+    undo_stack: Vec<Project>,
+    redo_stack: Vec<Project>,
+    history_project: Project,
+    generator_open: bool,
+    generator_preview: Option<GeneratorPreview>,
+    generator_status: String,
+    sound_status: String,
+    performance_window_open: bool,
+    selected_performance_event: Option<usize>,
+    composer_open: bool,
+    composer_fullscreen: bool,
+    piano_roll_window_open: bool,
+    piano_roll_fullscreen: bool,
+    piano_roll_restore_rect: Option<egui::Rect>,
+    selected_song_clip: Option<usize>,
+}
+
+impl KlausApp {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        theme::install(&cc.egui_ctx);
+        let image = image::load_from_memory(include_bytes!(
+            "../../assets/klaussequencer58-info-splash.png"
+        ))
+        .expect("kanonische Splashgrafik muss lesbar sein")
+        .to_rgba8();
+        let size = [image.width() as usize, image.height() as usize];
+        let color_image = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+        let splash_texture = cc.egui_ctx.load_texture(
+            "klaussequencer58-info-splash",
+            color_image,
+            egui::TextureOptions::LINEAR,
+        );
+
+        let autosave_path = default_autosave_path();
+        let (mut project, mut save_status) = if autosave_path.exists() {
+            match load_project(&autosave_path) {
+                Ok(project) => (project, "AUTOSAVE WIEDERHERGESTELLT".to_owned()),
+                Err(error) => (Project::demo(), format!("AUTOSAVE-FEHLER · {error}")),
+            }
+        } else {
+            (Project::demo(), "AUTOSAVE BEREIT".to_owned())
+        };
+        let promo_capture = std::env::var_os("KLAUS_PROMO_CAPTURE").is_some();
+        let timeline_capture = std::env::var_os("KLAUS_TIMELINE_CAPTURE").is_some();
+        let composer_capture = std::env::var_os("KLAUS_COMPOSER_CAPTURE").is_some();
+        if promo_capture || timeline_capture || composer_capture {
+            project = Project::demo();
+            save_status = "DEMO-CAPTURE".to_owned();
+        }
+        if promo_capture {
+            let promo_notes: &[(usize, &[u8])] = &[
+                (0, &[48, 52, 55]),
+                (1, &[50]),
+                (2, &[53, 57]),
+                (3, &[51, 55, 58]),
+                (5, &[52, 55]),
+                (6, &[54]),
+                (8, &[48, 55]),
+                (10, &[50, 53, 57]),
+                (13, &[52, 59]),
+                (15, &[55]),
+            ];
+            if let Some(lane) = project.lanes.get_mut(4) {
+                for step in &mut lane.steps {
+                    *step = Step::rest();
+                }
+                for (step_index, pitches) in promo_notes {
+                    lane.steps[*step_index].state = StepState::Active;
+                    lane.steps[*step_index].notes =
+                        pitches.iter().copied().map(NoteEvent::new).collect();
+                }
+            }
+            if let Some(chain) = project
+                .chains
+                .iter_mut()
+                .find(|chain| chain.lane_ids.contains(&4))
+            {
+                chain.route.sound.enabled = true;
+                chain.route.sound.bank_msb = Some(87);
+                chain.route.sound.bank_lsb = Some(0);
+                chain.route.sound.program = 17;
+            }
+        }
+        if timeline_capture {
+            let scene_id = project.scenes.first().map_or(0, |scene| scene.id);
+            project.performance_timeline = vec![
+                PerformanceEvent {
+                    pulse: 0,
+                    action: PerformanceAction::TransportStart,
+                },
+                PerformanceEvent {
+                    pulse: 48,
+                    action: PerformanceAction::LiveSkip {
+                        lane: 0,
+                        step: 11,
+                        enabled: true,
+                    },
+                },
+                PerformanceEvent {
+                    pulse: 96,
+                    action: PerformanceAction::SceneLaunch { scene_id },
+                },
+                PerformanceEvent {
+                    pulse: 144,
+                    action: PerformanceAction::LiveSkip {
+                        lane: 0,
+                        step: 11,
+                        enabled: false,
+                    },
+                },
+                PerformanceEvent {
+                    pulse: 192,
+                    action: PerformanceAction::TransportStop,
+                },
+            ];
+            project.performance_takes[0].name = "BERLIN NACHT".to_owned();
+            project.performance_takes[0].loop_block = Some(PerformanceLoop {
+                start_pulse: 48,
+                end_pulse: 192,
+                passes: 4,
+            });
+            project.sync_active_performance_take();
+            project.add_performance_take(true);
+            project.performance_takes[1].name = "BERLIN NACHT · VARIANTE".to_owned();
+            project.select_performance_take(0);
+        }
+        if composer_capture {
+            let take_id = project.performance_takes[0].id;
+            let scene_id = project.scenes[0].id;
+            let first = project.add_song_clip(SongClipSource::Scene { scene_id });
+            project.song_clips[first].name = "INTRO".to_owned();
+            project.song_clips[first].bars = 4;
+            let second = project.add_song_clip(SongClipSource::Take { take_id });
+            project.song_clips[second].name = "PULS".to_owned();
+            project.song_clips[second].bars = 8;
+            project.song_clips[second].repeats = 2;
+            project.song_clips[second].transpose = 7;
+            let third = project.add_song_clip(SongClipSource::Scene { scene_id });
+            project.song_clips[third].name = "FINALE".to_owned();
+            project.song_clips[third].bars = 4;
+        }
+
+        let selected_output = project
+            .chains
+            .iter()
+            .find_map(|chain| chain.route.output_name.clone());
+        let last_saved_json = project.to_json().unwrap_or_default();
+        let history_project = project.clone();
+        let selected_lane = if promo_capture { 4 } else { 0 };
+        let generator_preview = promo_capture.then(|| GeneratorPreview {
+            lane: selected_lane,
+            steps: generate_lane(
+                &project.generation_plan,
+                selected_lane,
+                project.lanes[selected_lane].kind,
+                &project.lanes[selected_lane].steps,
+                GenerationMode::Generate,
+            ),
+            seed: project.generation_plan.seed,
+            mode: GenerationMode::Generate,
+        });
+
+        Self {
+            project,
+            transport: Transport::default(),
+            sequencer_core: None,
+            sequencer_thread: None,
+            mode: WorkMode::Edit,
+            selected_lane,
+            selected_step: 0,
+            global_live_skip: false,
+            about_open: !promo_capture && !timeline_capture && !composer_capture,
+            splash_texture,
+            midi: MidiService::new(),
+            midi_ports: Vec::new(),
+            selected_output,
+            midi_status: MidiStatus::Disconnected,
+            autosave_path,
+            last_autosave: Instant::now(),
+            last_saved_json,
+            save_status,
+            midi_input: MidiInputService::new(),
+            midi_input_ports: Vec::new(),
+            selected_input: None,
+            midi_input_status: MidiStatus::Disconnected,
+            input_mode: InputMode::Live,
+            midi_thru: true,
+            capture_notes: BTreeMap::new(),
+            arp: Arpeggiator::default(),
+            arp_status: "ARP BEREIT".to_owned(),
+            scene_timeline_open: false,
+            selected_scene_timeline_entry: None,
+            last_external_clock: None,
+            clock_status: "CLOCK INTERN".to_owned(),
+            project_path: None,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            history_project,
+            generator_open: promo_capture,
+            generator_preview,
+            generator_status: if promo_capture {
+                "PROMO-VORSCHAU · SEED 58".to_owned()
+            } else {
+                "KLAUS WARTET AUF EIN MOTIV".to_owned()
+            },
+            sound_status: "SOUND-ZIEL BEREIT".to_owned(),
+            performance_window_open: timeline_capture,
+            selected_performance_event: None,
+            composer_open: composer_capture,
+            composer_fullscreen: false,
+            piano_roll_window_open: false,
+            piano_roll_fullscreen: false,
+            piano_roll_restore_rect: None,
+            selected_song_clip: composer_capture.then_some(1),
+        }
+    }
+}
+
+impl eframe::App for KlausApp {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Projekt und Transport für die Dauer dieses Frames vom Sequencer-Thread
+        // ausleihen. Der Thread wartet so lange; dank Vorausplanung ist das nicht
+        // hörbar, solange ein Frame kürzer ist als die Vorausplanung.
+        let core = self.ensure_sequencer();
+        let mut shared = lock(&core);
+        std::mem::swap(&mut self.project, &mut shared.project);
+        std::mem::swap(&mut self.transport, &mut shared.transport);
+        std::mem::swap(&mut self.arp, &mut shared.arp);
+        if let Some(status) = shared.clock_status.take() {
+            self.clock_status = status;
+        }
+        self.last_external_clock = shared.last_external_clock;
+        self.frame(ctx);
+        self.arp.chain = self.selected_chain_index();
+        std::mem::swap(&mut self.project, &mut shared.project);
+        std::mem::swap(&mut self.transport, &mut shared.transport);
+        std::mem::swap(&mut self.arp, &mut shared.arp);
+    }
+}
+
+impl KlausApp {
+    /// Startet beim ersten Frame den Sequencer-Thread und übergibt ihm Projekt
+    /// und Transport. Tests, die nur einzelne Panels zeichnen, starten keinen Thread.
+    fn ensure_sequencer(&mut self) -> SharedCore {
+        if let Some(core) = &self.sequencer_core {
+            return Arc::clone(core);
+        }
+        let project = std::mem::take(&mut self.project);
+        let transport = std::mem::take(&mut self.transport);
+        let arp = std::mem::take(&mut self.arp);
+        let core = Arc::new(Mutex::new(SequencerCore::new(project, transport, arp)));
+        self.sequencer_thread = Some(SequencerThread::spawn(
+            Arc::clone(&core),
+            self.midi.sender(),
+            self.midi_input.take_clock_receiver(),
+        ));
+        self.sequencer_core = Some(Arc::clone(&core));
+        core
+    }
+
+    /// Holt Projekt und Transport endgültig vom Sequencer-Thread zurück.
+    fn shutdown_sequencer(&mut self) {
+        if let Some(mut thread) = self.sequencer_thread.take() {
+            thread.stop();
+        }
+        if let Some(core) = self.sequencer_core.take() {
+            let mut shared = lock(&core);
+            std::mem::swap(&mut self.project, &mut shared.project);
+            std::mem::swap(&mut self.transport, &mut shared.transport);
+            std::mem::swap(&mut self.arp, &mut shared.arp);
+        }
+    }
+
+    fn frame(&mut self, ctx: &egui::Context) {
+        self.poll_midi_events();
+        let save_as = ctx.input(|input| {
+            input.modifiers.command && input.modifiers.shift && input.key_pressed(egui::Key::S)
+        });
+        let save = ctx.input(|input| {
+            input.modifiers.command && !input.modifiers.shift && input.key_pressed(egui::Key::S)
+        });
+        let open = ctx.input(|input| input.modifiers.command && input.key_pressed(egui::Key::O));
+        let undo = ctx.input(|input| {
+            input.modifiers.command && !input.modifiers.shift && input.key_pressed(egui::Key::Z)
+        });
+        let redo = ctx.input(|input| {
+            input.modifiers.command
+                && (input.key_pressed(egui::Key::Y)
+                    || (input.modifiers.shift && input.key_pressed(egui::Key::Z)))
+        });
+        if save_as {
+            self.save_project_as();
+        } else if save {
+            self.save_project();
+        }
+        if open {
+            self.open_project();
+        }
+        if undo {
+            self.undo();
+        }
+        if redo {
+            self.redo();
+        }
+        self.capture_history_change();
+        self.autosave_if_needed();
+        if self.project.midi_clock_mode == MidiClockMode::Follower {
+            if self
+                .last_external_clock
+                .is_none_or(|last| last.elapsed() > Duration::from_secs(1))
+            {
+                self.clock_status = "WARTE AUF MIDI CLOCK".to_owned();
+            }
+            // Externe Clock kann den Transport jederzeit starten: Anzeige aktuell halten.
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        // Noten, Arpeggiator und Clock plant der Sequencer-Thread; hier nur die
+        // Anzeige der Lauflichter aktuell halten.
+        if self.transport.engine.playing {
+            ctx.request_repaint();
+        }
+
+        self.top_bar(ctx);
+        self.project_bar(ctx);
+        self.midi_bar(ctx);
+        self.scenes_bar(ctx);
+        self.piano_roll(ctx);
+        self.inspector(ctx);
+        self.matrix(ctx);
+        self.piano_roll_window(ctx);
+        self.generator_window(ctx);
+        self.performance_window(ctx);
+        self.scene_timeline_window(ctx);
+        self.composer_window(ctx);
+        self.about_window(ctx);
+    }
+}
+
+impl Drop for KlausApp {
+    fn drop(&mut self) {
+        self.shutdown_sequencer();
+        self.project.sync_all_active_patterns();
+        self.project.sync_active_performance_take();
+        let _ = save_project_atomic(&self.project, &self.autosave_path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::labels::performance_position_label;
+    use crate::transport::quantization_boundary_crossed;
+
+    #[test]
+    fn note_labels_use_ascii_sharps() {
+        assert_eq!(super::labels::root_name(8), "G#");
+        assert_eq!(
+            super::labels::note_name(56, crate::model::LaneKind::Melody),
+            "G#3"
+        );
+    }
+
+    #[test]
+    fn toolbar_panels_reserve_their_touch_control_height() {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = super::KlausApp::new(&cc);
+        // Keep Drop's autosave away from the user's project.
+        let autosave =
+            std::env::temp_dir().join(format!("klaus-layout-test-{}.json", std::process::id()));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+        for width in [1024.0, 1440.0, 1920.0] {
+            for system_theme in [eframe::egui::Theme::Light, eframe::egui::Theme::Dark] {
+                let input = eframe::egui::RawInput {
+                    screen_rect: Some(eframe::egui::Rect::from_min_size(
+                        eframe::egui::Pos2::ZERO,
+                        eframe::egui::vec2(width, 1120.0),
+                    )),
+                    system_theme: Some(system_theme),
+                    ..Default::default()
+                };
+                // Include the first frame and subsequent stabilized frames.
+                for _ in 0..3 {
+                    let output = ctx.run(input.clone(), |ctx| {
+                        app.top_bar(ctx);
+                        app.project_bar(ctx);
+                        app.midi_bar(ctx);
+                        app.scenes_bar(ctx);
+                        let mut bottom = 0.0;
+                        for (id, minimum) in [
+                            ("top_bar", 68.0),
+                            ("project_bar", 52.0),
+                            ("midi_bar", 102.0),
+                            ("scenes_bar", 64.0),
+                        ] {
+                            let rect = eframe::egui::containers::panel::PanelState::load(
+                                ctx,
+                                eframe::egui::Id::new(id),
+                            )
+                            .unwrap()
+                            .rect;
+                            assert!(rect.height() >= minimum, "{id}: {rect:?}");
+                            assert!(rect.top() >= bottom, "overlapping panel {id}");
+                            bottom = rect.bottom();
+                        }
+                        assert!(ctx.available_rect().height() > 0.0);
+                    });
+                    for shape in output.shapes {
+                        if let eframe::egui::epaint::Shape::Rect(rect) = shape.shape
+                            && rect.fill == crate::theme::PANEL_RAISED
+                        {
+                            assert!(
+                                shape.clip_rect.expand(0.5).contains_rect(rect.rect),
+                                "toolbar control clipped at width {width}: {:?} by {:?}",
+                                rect.rect,
+                                shape.clip_rect
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn chain_matrix_scrolls_when_the_window_is_short() {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = super::KlausApp::new(&cc);
+        // Keep Drop's autosave away from the user's project.
+        let autosave = std::env::temp_dir().join(format!(
+            "klaus-matrix-layout-test-{}.json",
+            std::process::id()
+        ));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1440.0, 720.0),
+            )),
+            system_theme: Some(eframe::egui::Theme::Dark),
+            ..Default::default()
+        };
+        let mut matrix_size = (0.0, 0.0);
+        for _ in 0..3 {
+            let _ = ctx.run(input.clone(), |ctx| {
+                app.top_bar(ctx);
+                app.project_bar(ctx);
+                app.midi_bar(ctx);
+                app.scenes_bar(ctx);
+                app.piano_roll(ctx);
+                app.inspector(ctx);
+                matrix_size = app.matrix(ctx);
+            });
+        }
+
+        let (content_height, viewport_height) = matrix_size;
+        assert!(viewport_height > 0.0, "matrix viewport has no height");
+        assert!(
+            content_height > viewport_height,
+            "matrix rows must overflow at 720 px: content={content_height}, viewport={viewport_height}"
+        );
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn piano_roll_honors_a_resized_height_and_exposes_more_rows() {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = super::KlausApp::new(&cc);
+        // Keep Drop's autosave away from the user's project.
+        let autosave = std::env::temp_dir().join(format!(
+            "klaus-piano-roll-layout-test-{}.json",
+            std::process::id()
+        ));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1440.0, 1120.0),
+            )),
+            system_theme: Some(eframe::egui::Theme::Dark),
+            ..Default::default()
+        };
+        let mut default_size = (0.0, 0.0);
+        let _ = ctx.run(input.clone(), |ctx| {
+            app.top_bar(ctx);
+            app.project_bar(ctx);
+            app.midi_bar(ctx);
+            app.scenes_bar(ctx);
+            default_size = app.piano_roll(ctx);
+        });
+
+        let requested_height = 480.0;
+        let mut resized_size = (0.0, 0.0);
+        let _ = ctx.run(input, |ctx| {
+            app.top_bar(ctx);
+            app.project_bar(ctx);
+            app.midi_bar(ctx);
+            app.scenes_bar(ctx);
+            ctx.data_mut(|data| {
+                data.insert_persisted(
+                    eframe::egui::Id::new("piano_roll"),
+                    eframe::egui::containers::panel::PanelState {
+                        rect: eframe::egui::Rect::from_min_size(
+                            eframe::egui::Pos2::ZERO,
+                            eframe::egui::vec2(1440.0, requested_height),
+                        ),
+                    },
+                );
+            });
+            resized_size = app.piano_roll(ctx);
+        });
+
+        assert!(
+            default_size.1 >= 4.0 * 44.0,
+            "default piano roll must expose at least four touch rows: {default_size:?}"
+        );
+        assert!(
+            (resized_size.0 - requested_height).abs() <= 1.0,
+            "piano roll ignored stored resize: {resized_size:?}"
+        );
+        assert!(
+            resized_size.1 > default_size.1 + 100.0,
+            "larger panel did not expose more row space: default={default_size:?}, resized={resized_size:?}"
+        );
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn piano_roll_workspace_opens_with_a_large_editing_area() {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = super::KlausApp::new(&cc);
+        // Keep Drop's autosave away from the user's project.
+        let autosave = std::env::temp_dir().join(format!(
+            "klaus-piano-roll-workspace-test-{}.json",
+            std::process::id()
+        ));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+        app.piano_roll_window_open = true;
+
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1440.0, 1000.0),
+            )),
+            system_theme: Some(eframe::egui::Theme::Dark),
+            ..Default::default()
+        };
+        let mut viewport_height = 0.0;
+        for _ in 0..3 {
+            let _ = ctx.run(input.clone(), |ctx| {
+                viewport_height = app.piano_roll_window(ctx).unwrap_or_default();
+            });
+        }
+        let windowed_viewport_height = viewport_height;
+
+        app.piano_roll_fullscreen = true;
+        for _ in 0..2 {
+            let _ = ctx.run(input.clone(), |ctx| {
+                viewport_height = app.piano_roll_window(ctx).unwrap_or_default();
+            });
+        }
+
+        assert!(app.piano_roll_window_open);
+        assert!(
+            windowed_viewport_height >= 500.0,
+            "piano-roll workspace is too small: {windowed_viewport_height}"
+        );
+        assert!(
+            viewport_height >= windowed_viewport_height + 200.0,
+            "fullscreen did not enlarge the editing area: windowed={windowed_viewport_height}, fullscreen={viewport_height}"
+        );
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn scene_timeline_switches_at_bar_boundaries_and_stops_at_the_end() {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx);
+        let mut app = super::KlausApp::new(&cc);
+        let autosave = std::env::temp_dir().join(format!(
+            "klaus-scene-timeline-test-{}.json",
+            std::process::id()
+        ));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+        let first_scene_id = app.project.scenes[0].id;
+        let second_scene = app.project.duplicate_scene(0).expect("duplicate scene");
+        let second_scene_id = app.project.scenes[second_scene].id;
+        let first = app
+            .project
+            .add_scene_timeline_entry(first_scene_id)
+            .expect("add first scene");
+        let second = app
+            .project
+            .add_scene_timeline_entry(second_scene_id)
+            .expect("add second scene");
+        app.project.scene_timeline[first].bars = 1;
+        app.project.scene_timeline[second].bars = 1;
+
+        app.start_scene_timeline_playback();
+        assert_eq!(app.project.active_scene, Some(0));
+        assert!(app.transport.scene_timeline_playback_active);
+
+        app.transport
+            .update_scene_timeline_playback(&mut app.project, 96);
+        assert_eq!(app.project.active_scene, Some(1));
+        assert_eq!(app.transport.scene_timeline_entry_index, 1);
+
+        app.transport
+            .update_scene_timeline_playback(&mut app.project, 192);
+        assert!(!app.transport.scene_timeline_playback_active);
+        assert!(!app.transport.engine.playing);
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn sequencer_handoff_keeps_project_and_transport_intact() {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx);
+        let mut app = super::KlausApp::new(&cc);
+        let autosave = std::env::temp_dir().join(format!(
+            "klaus-sequencer-handoff-test-{}.json",
+            std::process::id()
+        ));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+        app.project.bpm = 97.0;
+        app.transport.scene_status = "HANDOFF".to_owned();
+
+        let core = app.ensure_sequencer();
+        assert_eq!(super::lock(&core).project.bpm, 97.0);
+        assert_eq!(super::lock(&core).transport.scene_status, "HANDOFF");
+        assert!(app.sequencer_thread.is_some());
+
+        app.shutdown_sequencer();
+        assert_eq!(app.project.bpm, 97.0);
+        assert_eq!(app.transport.scene_status, "HANDOFF");
+        assert!(app.sequencer_thread.is_none());
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn scene_quantization_only_fires_when_boundary_is_crossed() {
+        assert!(!quantization_boundary_crossed(23, 23, 24));
+        assert!(quantization_boundary_crossed(23, 24, 24));
+        assert!(!quantization_boundary_crossed(24, 47, 24));
+        assert!(quantization_boundary_crossed(95, 97, 96));
+    }
+
+    #[test]
+    fn performance_positions_use_24_ppqn_and_four_four_bars() {
+        assert_eq!(performance_position_label(0), "TAKT 01 · 1.00");
+        assert_eq!(performance_position_label(24), "TAKT 01 · 2.00");
+        assert_eq!(performance_position_label(95), "TAKT 01 · 4.23");
+        assert_eq!(performance_position_label(96), "TAKT 02 · 1.00");
+    }
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht – auf dem Weg zu 0.11
+
+- Oberfläche aus der 4.200 Zeilen langen `src/app.rs` in 14 Module unter `src/app/` aufgeteilt, eins pro Panel bzw. Aufgabe; Code und Verhalten unverändert
+
 ## 0.10.0 – Klaus bekommt ein eigenes Uhrwerk
 
 - eigener Sequencer-Thread (`src/sequencer.rs`): plant Steps, Ratchets, Gates, Arpeggiator, MIDI-Clock und Panic 25 ms im Voraus mit exakten Zeitpunkten, unabhängig von der Bildwiederholung
