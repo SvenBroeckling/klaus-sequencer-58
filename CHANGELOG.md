@@ -1,6 +1,13 @@
 # Changelog
 
-## Unveröffentlicht – auf dem Weg zu 0.12
+## Unveröffentlicht – auf dem Weg zu 0.13
+
+- MIDI-Export in drei Varianten, wählbar neben **MIDI EXPORT**: Type 1 mit einer Spur je Kette (wie bisher), Type 1 mit einer Spur je Reihe, Type 0 mit einer einzigen Spur
+- Reihenspuren heißen „Kette · Reihe“; Programmwechsel und Automation stehen nur einmal pro Kette
+- der interne Validator prüft jetzt auch das jeweilige Format
+- Roadmap: v0.11 und v0.12 als erledigt markiert
+
+## 0.12 (unveröffentlicht) – Klaus zeichnet Kurven
 
 - Composer-Fahrplan als zeitproportionale Zeitleiste mit Taktlineal, Cursor und Abspielposition
 - Zoom mit **-**, **+** und **EINPASSEN**; die Linealbeschriftung passt sich dem Zoom an
