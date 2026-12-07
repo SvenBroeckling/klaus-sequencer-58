@@ -184,7 +184,7 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 
 ## Download und Start
 
-Die aktuelle Windows-Version befindet sich unter [Releases](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases). Für Linux gibt es noch keine fertigen Builds, wie man K.L.A.U.S. dort selbst baut, steht unter [Unter Linux bauen](#unter-linux-bauen).
+Die aktuelle Windows-Version befindet sich unter [Releases](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases). Für Linux gibt es noch keine Releases, nur CI-Builds und den eigenen Build, siehe [Unter Linux bauen](#unter-linux-bauen).
 
 Jedes Release gibt es in zwei Formen:
 
@@ -734,7 +734,7 @@ Die Tests decken unter anderem Kettenvalidierung, Skip-Zyklen, Laufrichtungen, r
 
 ### Unter Linux bauen
 
-K.L.A.U.S. lässt sich unter Linux bauen und starten, und die Tests laufen dort vollständig durch. Ausprobiert ist das bisher unter Arch Linux. Offiziell unterstützt wird Linux noch nicht: Es gibt keine Release-Builds und keinen Installer, und die CI baut nur für Windows.
+K.L.A.U.S. lässt sich unter Linux bauen und starten, und die Tests laufen dort vollständig durch. Ausprobiert ist das bisher unter Arch Linux. Offiziell unterstützt wird Linux noch nicht: Es gibt keine Release-Builds und keinen Installer. Die CI testet und baut aber auch unter Linux (Ubuntu 22.04) und hängt an jeden Lauf das Archiv `KLAUS-Sequencer-58-Linux-x64.tar.gz` mit Binary, Symbol und Beispielprojekten. Für das Binary braucht das System nur `libasound2` bzw. `alsa-lib`, die übliche Desktop-Installationen ohnehin mitbringen.
 
 Für den MIDI-Zugriff über ALSA braucht der Build die ALSA-Header und `pkg-config`:
 
