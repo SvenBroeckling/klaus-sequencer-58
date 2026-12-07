@@ -351,6 +351,12 @@ Jeder Clip besitzt einen Namen, eine Länge von 1 bis 256 Takten, Wiederholungen
 
 **LEGATO** ist der Standard: Ketten behalten am Übergang ihre Phase, klingende Noten werden jedoch sauber beendet. **NEUSTART** setzt die Kettenpositionen für bewusst gemeinsame Einsätze zurück. Take-Clips spielen aufgezeichnete Szenen-, Pattern- und Live-Skip-Ereignisse; Szenen-Clips halten den gewählten Zustand über ihre Clipdauer. Kürzen und Wiederholen arbeitet nicht destruktiv – Klaus zerschneidet die Zeit, nicht das Originalmaterial.
 
+### Zeitleiste, Zoom und Marker
+
+Der Fahrplan ist eine zeitproportionale Zeitleiste: Ein Clip ist genau so breit, wie er lang ist, darüber liegt ein Taktlineal. **-** und **+** ändern den Zoom, **EINPASSEN** zeigt den ganzen Song auf einmal. Die Beschriftung des Lineals dünnt sich beim Herauszoomen von selbst aus.
+
+Ein Tipp in die Zeitleiste setzt den grünen Cursor auf einen Takt und wählt den Clip darunter. **MARKER +** setzt dort einen benannten Abschnittsmarker, etwa für Intro, Break oder Drop; ein Marker auf demselben Takt wird umbenannt statt verdoppelt. Ein angetippter Marker lässt sich umbenennen, verschieben und löschen. **AB CURSOR** und **AB MARKER** starten die Songwiedergabe an dieser Stelle: Der Clip dort wird aktiviert, Ereignisse eines Takes bis zu diesem Punkt werden nachgeholt, und die Ketten beginnen wie bei jedem Start an ihrem ersten Step. Marker werden mit dem Projekt gespeichert.
+
 ## MIDI-Export
 
 **MIDI EXPORT** im Composer erzeugt ein Standard MIDI File **Type 1** mit 480 PPQ. Die Datei enthält eine Tempo-/Taktspur und eine separate Spur pro Kette. Dadurch lässt sie sich in üblichen DAWs und Hardware-Sequencern strukturiert weiterverwenden.
@@ -514,7 +520,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Szenen | Duplizieren/Löschen/Timeline ✅ | komfortablere Abschnittsauswahl | szenenübergreifende Dramaturgie |
 | Live-Skips | ✅ | grafische Automation | Modulationsspuren |
 | Performance Capture | mehrere Takes/Loopblöcke ✅ | Kopieren/Einfügen, Zoom | erweiterte Automation |
-| Composer/Songmodus | Take- und Szenenclips ✅ | Abschnittsmarker/Zoom | parallele Automationsspuren |
+| Composer/Songmodus | Zeitleiste mit Zoom, Marker, Start ab Marker ✅ | CC-Automationsspuren (v0.12) | Abschnitte als Einheit verschieben |
 | MIDI-Export | Type 1 ✅ | Exportvarianten | Import |
 | Projektdateien/Undo | ✅ | Projektbrowser | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |

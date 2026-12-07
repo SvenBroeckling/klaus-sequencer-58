@@ -433,3 +433,19 @@ fn factory_profiles_match_their_sources_and_are_clean() {
     names.dedup();
     assert_eq!(names.len(), factory.len());
 }
+
+#[test]
+fn song_markers_stay_sorted_unique_per_bar_and_named() {
+    let mut project = Project::demo();
+    project.song_markers.clear();
+    assert_eq!(project.add_song_marker(8, "  break  "), 0);
+    assert_eq!(project.add_song_marker(0, ""), 0);
+    assert_eq!(project.song_markers[0].name, "MARKER 02");
+    assert_eq!(project.song_markers[1].name, "BREAK");
+    assert_eq!(project.song_markers[1].pulse(), 8 * 96);
+
+    // Gleicher Takt: umbenennen statt verdoppeln.
+    assert_eq!(project.add_song_marker(8, "drop"), 1);
+    assert_eq!(project.song_markers.len(), 2);
+    assert_eq!(project.song_markers[1].name, "DROP");
+}

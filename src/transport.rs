@@ -275,14 +275,34 @@ impl Transport {
     }
 
     pub fn start_song_playback(&mut self, project: &mut Project) {
-        if project.song_clips.is_empty() {
+        self.start_song_playback_at(project, 0);
+    }
+
+    /// Startet den Song an einer beliebigen Pulsposition, etwa an einem Marker.
+    ///
+    /// Der Clip an dieser Stelle wird angewendet und alle seine Take-Ereignisse
+    /// bis zur Startposition nachgeholt, damit Szene, Patterns und Live-Skips
+    /// dem Stand entsprechen, den eine Wiedergabe von vorn dort hätte. Die
+    /// Ketten selbst beginnen wie bei jedem Start an ihrem ersten Step.
+    pub fn start_song_playback_at(&mut self, project: &mut Project, pulse: u64) {
+        let length = project.song_length_pulses();
+        if project.song_clips.is_empty() || length == 0 {
             return;
         }
         self.stop_transport(project);
-        self.pulses = 0;
+        let pulse = pulse.min(length - 1);
+        let starts = project.song_clip_starts();
+        let index = starts
+            .iter()
+            .rposition(|start| *start <= pulse)
+            .unwrap_or(0);
+        self.pulses = pulse;
         self.song_playback_active = true;
-        self.song_clip_index = 0;
-        self.apply_song_clip(project, 0);
+        self.song_clip_index = index;
+        self.apply_song_clip(project, index);
+        if pulse > starts[index] {
+            self.update_song_playback(project, starts[index], pulse);
+        }
         self.engine.start();
     }
 
@@ -938,6 +958,53 @@ mod tests {
         feed(&mut transport, &mut project, 96);
         assert!(!transport.song_playback_active);
         assert!(!transport.engine.playing);
+    }
+
+    #[test]
+    fn song_starts_at_a_marker_inside_the_right_clip() {
+        let mut project = project(MidiClockMode::Follower);
+        let first_scene = project.scenes[0].id;
+        let second = project.duplicate_scene(0).expect("Szene duplizieren");
+        let second_scene = project.scenes[second].id;
+        let take = project.active_performance_take;
+        project.performance_timeline = vec![
+            event(0, PerformanceAction::TransportStart),
+            event(48, skip(true)),
+            event(200, skip(false)),
+        ];
+        project.sync_active_performance_take();
+        let take_id = project.performance_takes[take].id;
+        let intro = project.add_song_clip(SongClipSource::Scene {
+            scene_id: first_scene,
+        });
+        project.song_clips[intro].bars = 2;
+        let main = project.add_song_clip(SongClipSource::Take { take_id });
+        project.song_clips[main].bars = 4;
+        project.song_clips[main].repeats = 1;
+        let outro = project.add_song_clip(SongClipSource::Scene {
+            scene_id: second_scene,
+        });
+        project.song_clips[outro].bars = 2;
+        let mut transport = Transport::default();
+
+        // Takt 3 (Puls 288) liegt im Take-Clip, 96 Pulse nach dessen Beginn:
+        // Der Live-Skip bei Puls 48 des Takes muss nachgeholt sein.
+        transport.start_song_playback_at(&mut project, 288);
+        assert!(transport.song_playback_active);
+        assert!(transport.engine.playing);
+        assert_eq!(transport.song_clip_index, 1);
+        assert_eq!(transport.pulses, 288);
+        assert!(transport.live_skips.contains(&(0, 3)));
+
+        // Takt 7 liegt im Outro und aktiviert dessen Szene.
+        transport.start_song_playback_at(&mut project, 6 * 96);
+        assert_eq!(transport.song_clip_index, 2);
+        assert_eq!(project.active_scene, Some(second));
+        assert!(transport.live_skips.is_empty());
+
+        // Hinter dem Songende wird auf den letzten Puls begrenzt.
+        transport.start_song_playback_at(&mut project, 10_000);
+        assert_eq!(transport.pulses, project.song_length_pulses() - 1);
     }
 
     #[test]
