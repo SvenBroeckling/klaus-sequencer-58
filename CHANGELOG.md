@@ -5,7 +5,16 @@
 - Transportlogik aus `app.rs` in das neue Modul `src/transport.rs` verlagert: Transportzeit, MIDI-Clock-Modi, Szenenquantisierung, Performance Capture sowie Take-, Song- und Timeline-Wiedergabe
 - das Modul kennt weder egui noch MIDI-Ports; Panic- und Realtime-Nachrichten werden als Ausgaben gesammelt und von der Anwendung weitergereicht
 - elf neue Headless-Tests für Clock, Master-Realtime-Nachrichten, Follower, Szenenquantisierung, Aufnahme und Wiedergabe von Takes, Take-Schleifen und Songwiedergabe
-- keine Änderung am Programmverhalten oder am Projektformat
+- eigener Sequencer-Thread (`src/sequencer.rs`): plant Noten, Ratchets, Gates, MIDI-Clock und Panic 25 ms im Voraus mit exakten Zeitpunkten, unabhängig von der Bildwiederholung
+- Engine-Trigger und Transportausgaben tragen ihren genauen Zeitpunkt innerhalb des Planungsfensters
+- der Transport verarbeitet jeden Clock-Puls einzeln; Szenen-, Clip- und Take-Ereignisse liegen damit exakt auf ihrem Puls
+- Master-Clock-Pulse werden einzeln und gleichmäßig verteilt statt gebündelt pro Frame gesendet
+- Clipwechsel im Song senden ihr Panic genau auf der Taktgrenze statt beim nächsten Frame
+- nach einer Blockade läuft die Zeit nahtlos weiter; verspätete Noten werden verworfen statt nachgeholt, verspätete Clock-Pulse sofort nachgereicht
+- MIDI-Worker schläft mit hochauflösenden Timern statt mit dem 15,6-ms-System-Timer, sobald Nachrichten anstehen
+- Patternwechsel im Inspector beenden klingende Noten, ohne bereits geplante Steps anderer Ketten zu verwerfen
+- 14 neue Timingtests, unter anderem Noten und Clock-Pulse auf die Mikrosekunde genau bei unregelmäßigem Thread-Takt
+- Projektformat unverändert
 
 ## 0.9.6 – Klaus räumt die Fahrpläne auf
 
