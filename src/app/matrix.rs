@@ -22,6 +22,13 @@ impl KlausApp {
                 });
                 ui.add_space(4.0);
 
+                // In schmalen Fenstern (etwa 200 % Skalierung) wird die
+                // Reihentaste schmaler, damit alle 16 Steps und M/S passen.
+                let lane_button_width = if ctx.screen_rect().width() < NARROW_WIDTH {
+                    84.0
+                } else {
+                    112.0
+                };
                 let matrix_rows = egui::ScrollArea::vertical()
                     .id_salt("chain_matrix_rows")
                     .auto_shrink([false, false])
@@ -34,7 +41,7 @@ impl KlausApp {
                                 let lane_selected = lane_index == self.selected_lane;
                                 if ui
                                     .add_sized(
-                                        [112.0, 42.0],
+                                        [lane_button_width, 42.0],
                                         egui::Button::new(
                                             RichText::new(format!(
                                                 "{}  {}",
@@ -55,9 +62,14 @@ impl KlausApp {
                                     self.selected_lane = lane_index;
                                 }
 
-                                let reserved = 66.0;
-                                let step_size = ((ui.available_width() - reserved) / 16.0 - 4.0)
-                                    .clamp(25.0, 46.0);
+                                // M und S am Zeilenende samt Abständen; das Theme
+                                // vergrößert Tasten auf seine Touch-Mindestgröße.
+                                let spacing = ui.spacing().item_spacing.x;
+                                let reserved =
+                                    2.0 * (ui.spacing().interact_size.x.max(28.0) + spacing);
+                                let step_size = ((ui.available_width() - reserved) / 16.0
+                                    - spacing)
+                                    .clamp(24.0, 46.0);
                                 for step_index in 0..STEPS_PER_LANE {
                                     let step = &self.project.lanes[lane_index].steps[step_index];
                                     let live_skipped = self

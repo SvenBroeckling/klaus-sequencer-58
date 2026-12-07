@@ -9,46 +9,78 @@ const NOTE_ROW_HEIGHT: f32 = 44.0;
 
 impl KlausApp {
     pub(super) fn piano_roll(&mut self, ctx: &egui::Context) -> (f32, f32) {
-        let max_height =
-            (ctx.available_rect().height() - MATRIX_MIN_HEIGHT).max(PIANO_ROLL_MIN_HEIGHT);
-        let default_height = PIANO_ROLL_DEFAULT_HEIGHT.min(max_height);
-        let panel = egui::TopBottomPanel::bottom("piano_roll")
-            .default_height(default_height)
-            .min_height(PIANO_ROLL_MIN_HEIGHT)
-            .max_height(max_height)
-            .resizable(true)
-            .frame(
-                egui::Frame::new()
-                    .fill(Color32::from_rgb(11, 15, 17))
-                    .inner_margin(10.0),
-            )
-            .show(ctx, |ui| {
-                let lane_kind = self.project.lanes[self.selected_lane].kind;
-                let scale_text = format!(
-                    "{} {} · SCALE FOLD",
-                    root_name(self.project.generation_plan.root),
-                    scale_label(self.project.generation_plan.scale)
-                );
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(if lane_kind == LaneKind::Drums {
-                            "DRUM PIANO ROLL"
-                        } else {
-                            "PIANO ROLL"
-                        })
-                        .strong(),
-                    );
-                    ui.label(RichText::new(scale_text).color(theme::MUTED));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("GROSS ÖFFNEN").clicked() {
-                            self.piano_roll_window_open = true;
-                        }
-                    });
-                });
-                ui.separator();
-                self.piano_roll_grid(ui, "piano_roll_panel_rows")
+        let collapsed = *self
+            .piano_roll_collapsed
+            .get_or_insert_with(|| ctx.screen_rect().height() < PIANO_ROLL_COLLAPSE_HEIGHT);
+        let available = ctx.available_rect().height();
+        let max_height = (available - MATRIX_MIN_HEIGHT).max(PIANO_ROLL_MIN_HEIGHT);
+        let default_height = (available - MATRIX_COMFORT_HEIGHT)
+            .min(PIANO_ROLL_DEFAULT_HEIGHT)
+            .clamp(PIANO_ROLL_MIN_HEIGHT, max_height);
+        let frame = egui::Frame::new()
+            .fill(Color32::from_rgb(11, 15, 17))
+            .inner_margin(if collapsed {
+                egui::Margin::symmetric(10, 6)
+            } else {
+                egui::Margin::same(10)
             });
-        (panel.response.rect.height(), panel.inner)
+        // Eingeklappt ist es ein eigenes, festes Panel, damit die gemerkte
+        // Höhe des ausgeklappten Panels erhalten bleibt.
+        let panel = if collapsed {
+            egui::TopBottomPanel::bottom("piano_roll_collapsed")
+                .exact_height(PIANO_ROLL_COLLAPSED_HEIGHT)
+                .resizable(false)
+                .frame(frame)
+        } else {
+            egui::TopBottomPanel::bottom("piano_roll")
+                .default_height(default_height)
+                .min_height(PIANO_ROLL_MIN_HEIGHT)
+                .max_height(max_height)
+                .resizable(true)
+                .frame(frame)
+        };
+        let shown = panel.show(ctx, |ui| {
+            let lane_kind = self.project.lanes[self.selected_lane].kind;
+            let scale_text = format!(
+                "{} {} · SCALE FOLD",
+                root_name(self.project.generation_plan.root),
+                scale_label(self.project.generation_plan.scale)
+            );
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(if lane_kind == LaneKind::Drums {
+                        "DRUM PIANO ROLL"
+                    } else {
+                        "PIANO ROLL"
+                    })
+                    .strong(),
+                );
+                ui.label(RichText::new(scale_text).color(theme::MUTED));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("GROSS ÖFFNEN").clicked() {
+                        self.piano_roll_window_open = true;
+                    }
+                    let toggle = if collapsed {
+                        "AUSKLAPPEN"
+                    } else {
+                        "EINKLAPPEN"
+                    };
+                    if ui
+                        .button(toggle)
+                        .on_hover_text("Mehr Platz für die Matrix")
+                        .clicked()
+                    {
+                        self.piano_roll_collapsed = Some(!collapsed);
+                    }
+                });
+            });
+            if collapsed {
+                return 0.0;
+            }
+            ui.separator();
+            self.piano_roll_grid(ui, "piano_roll_panel_rows")
+        });
+        (shown.response.rect.height(), shown.inner)
     }
 
     pub(super) fn piano_roll_grid(&mut self, ui: &mut egui::Ui, scroll_id: &'static str) -> f32 {

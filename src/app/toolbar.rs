@@ -146,9 +146,28 @@ impl KlausApp {
             )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
+                    if is_compact(ui.ctx()) {
+                        if ui
+                            .selectable_label(self.midi_bar_open, "MIDI")
+                            .on_hover_text("MIDI-Leiste ein- oder ausklappen")
+                            .clicked()
+                        {
+                            self.midi_bar_open = !self.midi_bar_open;
+                        }
+                        ui.separator();
+                    }
                     if ui
                         .button("PROJEKTE")
-                        .on_hover_text("Projektbrowser: zuletzt geöffnet, Projektordner, neu")
+                        .on_hover_text(format!(
+                            "Projektbrowser: zuletzt geöffnet, Projektordner, neu\nAktuell: {}",
+                            self.project_path
+                                .as_ref()
+                                .and_then(|path| path.file_name())
+                                .map_or_else(
+                                    || "Autosave-Projekt".to_owned(),
+                                    |name| name.to_string_lossy().into_owned()
+                                )
+                        ))
                         .clicked()
                     {
                         self.open_project_browser();
@@ -213,62 +232,70 @@ impl KlausApp {
                     {
                         self.composer_open = true;
                     }
-                    ui.separator();
-                    ui.label(RichText::new("MIDI CLOCK").color(theme::MUTED).size(9.0));
-                    let mut selected_mode = self.project.midi_clock_mode;
-                    egui::ComboBox::from_id_salt("midi_clock_mode")
-                        .selected_text(clock_mode_label(selected_mode))
-                        .show_ui(ui, |ui| {
-                            for mode in [
-                                MidiClockMode::Internal,
-                                MidiClockMode::Master,
-                                MidiClockMode::Follower,
-                            ] {
-                                ui.selectable_value(
-                                    &mut selected_mode,
-                                    mode,
-                                    clock_mode_label(mode),
-                                );
-                            }
-                        });
-                    if selected_mode != self.project.midi_clock_mode {
-                        self.stop_transport();
-                        self.project.midi_clock_mode = selected_mode;
-                        self.clock_status = match selected_mode {
-                            MidiClockMode::Internal => "CLOCK INTERN".to_owned(),
-                            MidiClockMode::Master => "CLOCK MASTER BEREIT".to_owned(),
-                            MidiClockMode::Follower => "WARTE AUF MIDI CLOCK".to_owned(),
-                        };
+                    if ui.ctx().screen_rect().width() >= NARROW_WIDTH {
+                        ui.separator();
+                        self.clock_controls(ui);
                     }
-                    ui.label(
-                        RichText::new(&self.clock_status)
-                            .color(
-                                if self.project.midi_clock_mode == MidiClockMode::Follower
-                                    && self
-                                        .last_external_clock
-                                        .is_none_or(|last| last.elapsed() > Duration::from_secs(1))
-                                {
-                                    theme::ORANGE
-                                } else {
-                                    theme::ACID
-                                },
-                            )
-                            .size(9.0),
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let file = self
-                            .project_path
-                            .as_ref()
-                            .and_then(|path| path.file_name())
-                            .and_then(|name| name.to_str())
-                            .unwrap_or("AUTOSAVE-PROJEKT");
-                        ui.label(RichText::new(file).color(theme::MUTED).size(9.0));
-                    });
+                    // Der Dateiname braucht Platz; in schmalen Fenstern verrät
+                    // ihn der Tooltip von PROJEKTE.
+                    if ui.ctx().screen_rect().width() >= WIDE_WIDTH {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let file = self
+                                .project_path
+                                .as_ref()
+                                .and_then(|path| path.file_name())
+                                .and_then(|name| name.to_str())
+                                .unwrap_or("AUTOSAVE-PROJEKT");
+                            ui.label(RichText::new(file).color(theme::MUTED).size(9.0));
+                        });
+                    }
                 });
                 if ui.min_rect().bottom() > ui.clip_rect().bottom() {
                     ui.ctx().request_discard("toolbar height changed");
                 }
             });
+    }
+
+    /// MIDI-Clock-Modus und -Status; in breiten Fenstern in der Projektleiste,
+    /// in schmalen in der MIDI-Leiste.
+    pub(super) fn clock_controls(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("MIDI CLOCK").color(theme::MUTED).size(9.0));
+        let mut selected_mode = self.project.midi_clock_mode;
+        egui::ComboBox::from_id_salt("midi_clock_mode")
+            .selected_text(clock_mode_label(selected_mode))
+            .show_ui(ui, |ui| {
+                for mode in [
+                    MidiClockMode::Internal,
+                    MidiClockMode::Master,
+                    MidiClockMode::Follower,
+                ] {
+                    ui.selectable_value(&mut selected_mode, mode, clock_mode_label(mode));
+                }
+            });
+        if selected_mode != self.project.midi_clock_mode {
+            self.stop_transport();
+            self.project.midi_clock_mode = selected_mode;
+            self.clock_status = match selected_mode {
+                MidiClockMode::Internal => "CLOCK INTERN".to_owned(),
+                MidiClockMode::Master => "CLOCK MASTER BEREIT".to_owned(),
+                MidiClockMode::Follower => "WARTE AUF MIDI CLOCK".to_owned(),
+            };
+        }
+        ui.label(
+            RichText::new(&self.clock_status)
+                .color(
+                    if self.project.midi_clock_mode == MidiClockMode::Follower
+                        && self
+                            .last_external_clock
+                            .is_none_or(|last| last.elapsed() > Duration::from_secs(1))
+                    {
+                        theme::ORANGE
+                    } else {
+                        theme::ACID
+                    },
+                )
+                .size(9.0),
+        );
     }
 
     pub(super) fn midi_bar(&mut self, ctx: &egui::Context) {
@@ -281,6 +308,10 @@ impl KlausApp {
             )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
+                    if ui.ctx().screen_rect().width() < NARROW_WIDTH {
+                        self.clock_controls(ui);
+                        ui.separator();
+                    }
                     ui.label(RichText::new("MIDI OUT").color(theme::MUTED).size(9.0));
                     let selected_text = self
                         .selected_output
@@ -430,7 +461,8 @@ impl KlausApp {
             )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("SCENES").color(theme::CYAN).strong());
+                    ui.label(RichText::new("SCENES").color(theme::CYAN).strong())
+                        .on_hover_text(&self.transport.scene_status);
                     egui::ComboBox::from_id_salt("scene_quantization")
                         .selected_text(scene_quantization_label(
                             self.project.scene_launch_quantization,
@@ -571,13 +603,17 @@ impl KlausApp {
                                 }
                             });
                         });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(
-                            RichText::new(&self.transport.scene_status)
-                                .color(theme::MUTED)
-                                .size(9.0),
-                        );
-                    });
+                    // Die Statuszeile braucht Platz; in schmalen Fenstern steht
+                    // sie im Tooltip von SCENES.
+                    if ui.ctx().screen_rect().width() >= WIDE_WIDTH {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.label(
+                                RichText::new(&self.transport.scene_status)
+                                    .color(theme::MUTED)
+                                    .size(9.0),
+                            );
+                        });
+                    }
                 });
                 if ui.min_rect().bottom() > ui.clip_rect().bottom() {
                     ui.ctx().request_discard("toolbar height changed");

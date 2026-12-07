@@ -1,5 +1,16 @@
 # Changelog
 
+## Unveröffentlicht – auf dem Weg zu 1.1
+
+- kompaktes Layout für kleine logische Fenster, etwa Convertibles mit 1920 × 1280 bei 150 und 200 %: MIDI-Leiste klappt unter 900 Punkten Höhe ein und lässt sich über **MIDI** zurückholen
+- in schmalen Fenstern wandert die MIDI-Clock in die MIDI-Leiste, Reihentasten werden schmaler, Dateiname und Szenenstatus stehen im Tooltip
+- korrigiert: Bei 200 % ragte das Piano-Roll unten aus dem Fenster, die Projektleiste rechts heraus, und M/S der Matrixzeilen waren abgeschnitten; die Stepbreite rechnet jetzt mit den echten Abständen des Themes
+- Piano-Roll startet so hoch, dass alle acht Matrixreihen sichtbar bleiben; unter 700 Punkten eingeklappt; neue Taste EINKLAPPEN/AUSKLAPPEN
+- Mindestfenster 900 × 600 statt 1024 × 720, passt damit auch bei 200 %
+- UI-Größe 80–150 % per Strg + / - / 0 oder im INFO-Fenster, gespeichert in `settings.klaus58.json`
+- Infofenster zeigt die Version ohne „PROTOTYPE“
+- Layout-Test für 1920 × 1280 bei 100, 125, 150 und 200 % sowie das Mindestfenster
+
 ## 1.0.0 – Klaus geht auf Tour (Dezember 2026)
 
 Die erste Version, die sich wie ein fertiges Programm installieren lässt. Musikalisch ist alles aus 0.13 an Bord; neu ist alles drumherum.

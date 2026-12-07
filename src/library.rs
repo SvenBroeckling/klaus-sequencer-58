@@ -27,6 +27,13 @@ fn show_browser_default() -> bool {
     true
 }
 
+pub const UI_ZOOM_MIN: f32 = 0.8;
+pub const UI_ZOOM_MAX: f32 = 1.5;
+
+fn ui_zoom_default() -> f32 {
+    1.0
+}
+
 /// Rechnerweite Einstellungen, getrennt vom Projekt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppSettings {
@@ -37,6 +44,9 @@ pub struct AppSettings {
     pub projects_dir: Option<PathBuf>,
     #[serde(default = "show_browser_default")]
     pub show_browser_on_start: bool,
+    /// UI-Größe zusätzlich zur Windows-Skalierung, 0,8 bis 1,5.
+    #[serde(default = "ui_zoom_default")]
+    pub ui_zoom: f32,
 }
 
 impl Default for AppSettings {
@@ -45,6 +55,7 @@ impl Default for AppSettings {
             recent: Vec::new(),
             projects_dir: None,
             show_browser_on_start: true,
+            ui_zoom: ui_zoom_default(),
         }
     }
 }
