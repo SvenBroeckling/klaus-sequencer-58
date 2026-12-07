@@ -11,7 +11,11 @@ use crate::model::Project;
 use crate::persistence::default_autosave_path;
 
 pub const RECENT_LIMIT: usize = 12;
-pub const PROJECT_EXTENSION: &str = ".klaus58.json";
+/// Endung neuer Projektdateien. Windows ordnet Dateien nach dem Teil hinter
+/// dem letzten Punkt zu; „.klaus58.json“ wäre für den Explorer also nur JSON.
+pub const PROJECT_EXTENSION: &str = ".klaus58";
+/// Endung älterer Projekte; sie werden weiterhin erkannt und geöffnet.
+pub const LEGACY_PROJECT_EXTENSION: &str = ".klaus58.json";
 /// Dateien neben dem Autosave, die keine Projekte sind.
 const NOT_PROJECTS: [&str; 3] = [
     "autosave.klaus58.json",
@@ -111,7 +115,8 @@ pub fn is_project_file(path: &Path) -> bool {
     else {
         return false;
     };
-    name.ends_with(PROJECT_EXTENSION) && !NOT_PROJECTS.contains(&name.as_str())
+    (name.ends_with(PROJECT_EXTENSION) || name.ends_with(LEGACY_PROJECT_EXTENSION))
+        && !NOT_PROJECTS.contains(&name.as_str())
 }
 
 /// Kurzinfo eines Projekts für den Browser.
@@ -162,9 +167,11 @@ pub fn read_card(path: &Path) -> ProjectCard {
         Err(error) => card.error = Some(error),
     }
     if card.title.trim().is_empty() {
-        card.title = card
-            .file_name()
-            .trim_end_matches(PROJECT_EXTENSION)
+        let name = card.file_name();
+        card.title = name
+            .strip_suffix(LEGACY_PROJECT_EXTENSION)
+            .or_else(|| name.strip_suffix(PROJECT_EXTENSION))
+            .unwrap_or(&name)
             .to_owned();
     }
     card
@@ -273,9 +280,8 @@ mod tests {
 
     #[test]
     fn only_project_files_count() {
-        assert!(is_project_file(Path::new(
-            "D:/Musik/Night Drive.klaus58.json"
-        )));
+        assert!(is_project_file(Path::new("D:/Musik/Night Drive.klaus58")));
+        assert!(is_project_file(Path::new("D:/Musik/Alt.klaus58.json")));
         assert!(is_project_file(Path::new("song.KLAUS58.JSON")));
         assert!(!is_project_file(Path::new("autosave.klaus58.json")));
         assert!(!is_project_file(Path::new("presets.klaus58.json")));
@@ -287,7 +293,7 @@ mod tests {
         let dir = temp_dir("scan");
         let mut project = Project::demo();
         project.title = "Kosmos".to_owned();
-        save_project_atomic(&project, &dir.join("kosmos.klaus58.json")).unwrap();
+        save_project_atomic(&project, &dir.join("kosmos.klaus58")).unwrap();
         std::fs::create_dir_all(dir.join("Beispiele")).unwrap();
         save_project_atomic(&Project::blank(), &dir.join("Beispiele/leer.klaus58.json")).unwrap();
         std::fs::write(dir.join("kaputt.klaus58.json"), "nope").unwrap();

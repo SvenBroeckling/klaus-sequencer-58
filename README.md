@@ -164,15 +164,20 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 
 Die aktuelle Windows-Version befindet sich unter [Releases](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases).
 
-1. Die EXE aus dem neuesten Release herunterladen, aktuell `KLAUS-Sequencer-58-v0.13.0.exe`. Automatische CI-Builds aus Pull Requests heißen `KLAUS-Sequencer-58-Windows-x64.exe`.
+Jedes Release gibt es in zwei Formen:
+
+- **Installer** `KLAUS-Sequencer-58-Setup-vX.Y.Z.exe` (ab v1.0): installiert ohne Adminrechte nur für dich nach `%LOCALAPPDATA%\Programs\KLAUS Sequencer 58`. Er legt einen Startmenü-Eintrag an und auf Wunsch eine Desktop-Verknüpfung. Projektdateien (`.klaus58`) öffnen sich danach per Doppelklick, und Beispielprojekte landen in `Dokumente\KLAUS Sequencer 58\Beispiele`. Ein späterer Installer aktualisiert die vorhandene Installation; die Deinstallation läuft über die Windows-Einstellungen und lässt Projekte, Beispiele und Autosave stehen.
+- **Portable EXE** `KLAUS-Sequencer-58-vX.Y.Z.exe`: eine einzelne Datei, die ohne Installation von überall startet, etwa vom USB-Stick. Dateizuordnung und Startmenü gibt es dann nicht.
+
+Automatische CI-Builds aus Pull Requests heißen `KLAUS-Sequencer-58-Windows-x64.exe` bzw. `KLAUS-Sequencer-58-Setup.exe`.
+
+1. Installer oder portable EXE aus dem neuesten Release herunterladen.
 2. Anwendung starten.
 3. MIDI-Ausgang und optional MIDI-Eingang auswählen.
 4. Gerät verbinden.
 5. Eine Kette anklicken, MIDI-Kanal wählen und Steps setzen.
 6. **Play** drücken.
 7. Falls das Universum schweigt: MIDI-Port, Kanal und Verkabelung prüfen. Klaus wartet geduldig.
-
-Die Anwendung benötigt keine Installation.
 
 ### Unsigniert, aber nachprüfbar
 
@@ -551,7 +556,7 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 | **v0.11** ✅ | Klaus würfelt mit Bedingungen | Bedingte Trigger als A:B-Zyklen (z. B. 1:2, 3:4) in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
 | **v0.12** ✅ | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
 | **v0.13** ✅ | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
-| **v1.0** | Klaus geht auf Tour | Installer; Projektbrowser ✅ |
+| **v1.0** ✅ | Klaus geht auf Tour | Installer; Projektbrowser |
 | **v1.1** | Klaus bekommt Fingerspitzengefühl | Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
 | danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
 
@@ -561,7 +566,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 
 | Bereich | Stand v0.13 | Nächste Schritte | Später |
 |---|---:|---|---|
-| Standalone Windows | ✅, unsigniert mit SHA-256 und Build-Attestation | Installer | weitere Desktop-Plattformen; Signatur über die SignPath Foundation, falls nötig |
+| Standalone Windows | Installer und portable EXE, unsigniert mit SHA-256 und Build-Attestation ✅ | Installer-Updates ankündigen | weitere Desktop-Plattformen; Signatur über die SignPath Foundation, falls nötig |
 | MIDI In/Out | ✅ | Geräteprofile mit Port und Kanal | erweiterte Routing-Matrix |
 | Bank/Program Change | ✅ | Bank-Select-Verhalten im Geräteprofil | gerätespezifische Patch-Bibliotheken |
 | Geräteprofile | Drum-Notenbelegung, sieben Werks-Profile ✅ | Rhythmussets des JV-2080 nach Soundliste | Notenbereiche für Melodiegeräte |
@@ -577,7 +582,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Performance Capture | mehrere Takes/Loopblöcke, Kopieren/Einfügen, Zoom ✅ | Takes als Clip-Vorlage | erweiterte Automation |
 | Composer/Songmodus | Zeitleiste mit Zoom, Marker, Start ab Marker, CC-Automation ✅ | Kurvenformen (exponentiell, Stufen) | Abschnitte als Einheit verschieben |
 | MIDI-Export/-Import | Type 1 je Kette oder Reihe, Type 0, Import als Szene ✅ | Import langer Dateien über mehrere Szenen | Export einzelner Abschnitte |
-| Projektdateien/Undo | Projektbrowser mit Zuletzt-Liste und Projektordner ✅ | Installer mit Dateizuordnung | Versionierung |
+| Projektdateien/Undo | Projektbrowser, Dateizuordnung `.klaus58`, Beispielprojekte ✅ | Vorschaubild auf den Projektkarten | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
 | Touch | grundlegend | Gesten und Skalierung (v1.1) | optimierte Tablet-Layouts |
 
@@ -693,7 +698,9 @@ Wird K.L.A.U.S. mit einer Projektdatei als Argument gestartet, etwa per Doppelkl
 
 ### Dateien
 
-Der Projektzustand ist versioniert und wird als JSON serialisiert. Seit v0.11 schreibt K.L.A.U.S. Projektformat 9; neu darin sind die A:B-Bedingungen der Steps. Format 8 brachte die persistente Szenen-Timeline. Ältere Projektdateien werden beim Öffnen automatisch auf den aktuellen Stand ergänzt. Autosaves werden atomisch geschrieben: Eine temporäre Datei wird erst nach erfolgreichem Schreiben aktiviert; vorhandene Daten erhalten währenddessen eine Sicherung.
+Projekte heißen `Name.klaus58` und enthalten JSON. Bis v0.13 lautete die Endung `.klaus58.json`; solche Dateien öffnen und erscheinen weiterhin im Browser, gespeichert wird unter der neuen Endung. Der Grund: Windows ordnet Dateien nach dem Teil hinter dem letzten Punkt zu, für den Explorer wäre `.klaus58.json` also bloß JSON, und eine Dateizuordnung würde alle JSON-Dateien kapern.
+
+Der Projektzustand ist versioniert. Seit v0.11 schreibt K.L.A.U.S. Projektformat 9; neu darin sind die A:B-Bedingungen der Steps. Format 8 brachte die persistente Szenen-Timeline. Ältere Projektdateien werden beim Öffnen automatisch auf den aktuellen Stand ergänzt. Autosaves werden atomisch geschrieben: Eine temporäre Datei wird erst nach erfolgreichem Schreiben aktiviert; vorhandene Daten erhalten währenddessen eine Sicherung.
 
 Standardpfad unter Windows:
 

@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+- **Installer** (Inno Setup): installiert pro Benutzer ohne Adminrechte, Startmenü, optionale Desktop-Verknüpfung, Dateizuordnung für `.klaus58`, Beispielprojekte nach `Dokumente\KLAUS Sequencer 58\Beispiele`; Updates überschreiben die vorhandene Installation, die Deinstallation lässt Projekte und Beispiele stehen
+- die portable EXE bleibt zusätzlich im Release
+- Projektdateien heißen jetzt `Name.klaus58`, weil Windows nur die letzte Endung zuordnet; ältere `.klaus58.json`-Projekte öffnen weiterhin
+- Programmsymbol: die orangefarbene 58-Plakette, eingebettet in EXE, Fenster und Installer
+- drei Beispielprojekte aus Code erzeugt („Night Drive“, „Kosmische Kadenz“, „Pendel in A-Moll“); ein Test hält sie mit Format und Generatoren in Einklang
+- CI baut den Installer bei jedem Lauf; der Release-Job veröffentlicht Installer und EXE mit Prüfsummen und Attestation und prüft, dass Tag und Version zusammenpassen
 - **Projektbrowser** (PROJEKTE in der Projektleiste, ersetzt ÖFFNEN): Zuletzt-Liste mit zwölf Einträgen, Projektordner mit Karten für Titel, Tempo, Szenen, Clips und Alter, NEUES PROJEKT und DATEI ÖFFNEN
 - erscheint auf Wunsch beim Start statt des Infofensters; „BEIM START ZEIGEN“ lässt sich abschalten
 - Projektordner standardmäßig `Dokumente\KLAUS Sequencer 58` (auch umgeleitet nach OneDrive), änderbar; SPEICHERN UNTER schlägt ihn samt Dateinamen aus dem Titel vor

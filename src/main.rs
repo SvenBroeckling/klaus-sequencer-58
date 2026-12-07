@@ -13,7 +13,11 @@ fn main() -> eframe::Result {
             } else {
                 [1440.0, 900.0]
             })
-            .with_min_inner_size([1024.0, 720.0]),
+            .with_min_inner_size([1024.0, 720.0])
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../assets/klaus58-icon.png"))
+                    .unwrap_or_default(),
+            ),
         ..Default::default()
     };
 

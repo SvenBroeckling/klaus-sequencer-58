@@ -1,0 +1,5509 @@
+{
+  "format_version": 9,
+  "title": "Pendel in A-Moll",
+  "bpm": 96.0,
+  "global_swing": 0.54,
+  "lanes": [
+    {
+      "id": 0,
+      "name": "BASS A",
+      "kind": "Melody",
+      "steps": [
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 45,
+              "velocity": 122,
+              "gate": 0.76
+            }
+          ],
+          "probability": 77,
+          "ratchets": 2,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 36,
+              "velocity": 89,
+              "gate": 0.76
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 40,
+              "velocity": 93,
+              "gate": 0.75
+            }
+          ],
+          "probability": 100,
+          "ratchets": 2,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 40,
+              "velocity": 91,
+              "gate": 0.74
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 36,
+              "velocity": 97,
+              "gate": 0.68
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 36,
+              "velocity": 100,
+              "gate": 0.79
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 38,
+              "velocity": 110,
+              "gate": 0.78000003
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 41,
+              "velocity": 86,
+              "gate": 0.72
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 41,
+              "velocity": 99,
+              "gate": 0.68
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 38,
+              "velocity": 120,
+              "gate": 0.78000003
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 38,
+              "velocity": 99,
+              "gate": 0.76
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 38,
+              "velocity": 90,
+              "gate": 0.79
+            }
+          ],
+          "probability": 100,
+          "ratchets": 2,
+          "condition": null
+        }
+      ],
+      "muted": false,
+      "solo": false
+    },
+    {
+      "id": 1,
+      "name": "BASS B",
+      "kind": "Melody",
+      "steps": [
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 52,
+              "velocity": 114,
+              "gate": 0.67
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 55,
+              "velocity": 98,
+              "gate": 0.65
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 55,
+              "velocity": 100,
+              "gate": 0.69
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 59,
+              "velocity": 84,
+              "gate": 0.65
+            }
+          ],
+          "probability": 100,
+          "ratchets": 3,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 60,
+              "velocity": 125,
+              "gate": 0.72
+            }
+          ],
+          "probability": 100,
+          "ratchets": 2,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 59,
+              "velocity": 100,
+              "gate": 0.67
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 59,
+              "velocity": 90,
+              "gate": 0.72
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 53,
+              "velocity": 84,
+              "gate": 0.72
+            }
+          ],
+          "probability": 100,
+          "ratchets": 3,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 53,
+              "velocity": 123,
+              "gate": 0.67
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 55,
+              "velocity": 86,
+              "gate": 0.66
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 59,
+              "velocity": 99,
+              "gate": 0.69
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 59,
+              "velocity": 92,
+              "gate": 0.62
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 57,
+              "velocity": 123,
+              "gate": 0.62
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 59,
+              "velocity": 89,
+              "gate": 0.71000004
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 53,
+              "velocity": 97,
+              "gate": 0.66
+            }
+          ],
+          "probability": 70,
+          "ratchets": 2,
+          "condition": null
+        }
+      ],
+      "muted": false,
+      "solo": false
+    },
+    {
+      "id": 2,
+      "name": "CHORDS",
+      "kind": "Melody",
+      "steps": [
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 57,
+              "velocity": 110,
+              "gate": 0.98
+            },
+            {
+              "pitch": 60,
+              "velocity": 110,
+              "gate": 0.98
+            },
+            {
+              "pitch": 64,
+              "velocity": 110,
+              "gate": 0.98
+            }
+          ],
+          "probability": 100,
+          "ratchets": 3,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 57,
+              "velocity": 123,
+              "gate": 0.98
+            },
+            {
+              "pitch": 60,
+              "velocity": 123,
+              "gate": 0.98
+            },
+            {
+              "pitch": 64,
+              "velocity": 123,
+              "gate": 0.98
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 62,
+              "velocity": 118,
+              "gate": 0.98
+            },
+            {
+              "pitch": 65,
+              "velocity": 118,
+              "gate": 0.98
+            },
+            {
+              "pitch": 69,
+              "velocity": 118,
+              "gate": 0.98
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 62,
+              "velocity": 125,
+              "gate": 0.91999996
+            },
+            {
+              "pitch": 65,
+              "velocity": 125,
+              "gate": 0.91999996
+            },
+            {
+              "pitch": 69,
+              "velocity": 125,
+              "gate": 0.91999996
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        }
+      ],
+      "muted": false,
+      "solo": false
+    },
+    {
+      "id": 3,
+      "name": "LEAD",
+      "kind": "Melody",
+      "steps": [
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 57,
+              "velocity": 114,
+              "gate": 0.9
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 62,
+              "velocity": 99,
+              "gate": 0.78
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        }
+      ],
+      "muted": false,
+      "solo": false
+    },
+    {
+      "id": 4,
+      "name": "ARP",
+      "kind": "Melody",
+      "steps": [
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 60,
+              "velocity": 124,
+              "gate": 0.53
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 64,
+              "velocity": 84,
+              "gate": 0.59999996
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 64,
+              "velocity": 87,
+              "gate": 0.59
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 69,
+              "velocity": 113,
+              "gate": 0.51
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 67,
+              "velocity": 100,
+              "gate": 0.53
+            }
+          ],
+          "probability": 100,
+          "ratchets": 4,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 72,
+              "velocity": 92,
+              "gate": 0.59
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 72,
+              "velocity": 100,
+              "gate": 0.55
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 62,
+              "velocity": 125,
+              "gate": 0.52
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 64,
+              "velocity": 85,
+              "gate": 0.53999996
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 64,
+              "velocity": 94,
+              "gate": 0.59
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 67,
+              "velocity": 92,
+              "gate": 0.52
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 65,
+              "velocity": 117,
+              "gate": 0.56
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 72,
+              "velocity": 85,
+              "gate": 0.58
+            }
+          ],
+          "probability": 100,
+          "ratchets": 2,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 72,
+              "velocity": 99,
+              "gate": 0.48
+            }
+          ],
+          "probability": 100,
+          "ratchets": 4,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 60,
+              "velocity": 94,
+              "gate": 0.58
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        }
+      ],
+      "muted": false,
+      "solo": false
+    },
+    {
+      "id": 5,
+      "name": "AUX",
+      "kind": "Melody",
+      "steps": [
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 88,
+              "velocity": 111,
+              "gate": 0.80999994
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 89,
+              "velocity": 116,
+              "gate": 0.82
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 86,
+              "velocity": 92,
+              "gate": 0.80999994
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 83,
+              "velocity": 89,
+              "gate": 0.84999996
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 81,
+              "velocity": 116,
+              "gate": 0.78999996
+            }
+          ],
+          "probability": 85,
+          "ratchets": 3,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 91,
+              "velocity": 92,
+              "gate": 0.79999995
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        }
+      ],
+      "muted": false,
+      "solo": false
+    },
+    {
+      "id": 6,
+      "name": "DRUM A",
+      "kind": "Drums",
+      "steps": [
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 36,
+              "velocity": 117,
+              "gate": 0.32999998
+            }
+          ],
+          "probability": 70,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 36,
+              "velocity": 112,
+              "gate": 0.43
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 36,
+              "velocity": 121,
+              "gate": 0.38
+            }
+          ],
+          "probability": 100,
+          "ratchets": 2,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 36,
+              "velocity": 113,
+              "gate": 0.32
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        }
+      ],
+      "muted": false,
+      "solo": false
+    },
+    {
+      "id": 7,
+      "name": "DRUM B",
+      "kind": "Drums",
+      "steps": [
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 39,
+              "velocity": 88,
+              "gate": 0.38
+            }
+          ],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 43,
+              "velocity": 98,
+              "gate": 0.43
+            }
+          ],
+          "probability": 100,
+          "ratchets": 2,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 40,
+              "velocity": 96,
+              "gate": 0.35
+            }
+          ],
+          "probability": 100,
+          "ratchets": 4,
+          "condition": null
+        },
+        {
+          "state": "Rest",
+          "notes": [],
+          "probability": 100,
+          "ratchets": 1,
+          "condition": null
+        },
+        {
+          "state": "Active",
+          "notes": [
+            {
+              "pitch": 40,
+              "velocity": 98,
+              "gate": 0.35
+            }
+          ],
+          "probability": 100,
+          "ratchets": 3,
+          "condition": null
+        }
+      ],
+      "muted": false,
+      "solo": false
+    }
+  ],
+  "chains": [
+    {
+      "id": 0,
+      "name": "BASS A",
+      "lane_ids": [
+        0
+      ],
+      "route": {
+        "output_name": null,
+        "channel": 1,
+        "sound": {
+          "enabled": false,
+          "bank_msb": 0,
+          "bank_lsb": 0,
+          "program": 0,
+          "send_on_connect": true
+        }
+      },
+      "division": "Sixteenth",
+      "swing": 0.54,
+      "direction": "Forward",
+      "arpeggiator": {
+        "enabled": false,
+        "mode": "Up",
+        "latch": false,
+        "octaves": 1,
+        "division": "Sixteenth",
+        "gate": 0.72,
+        "ratchets": 1
+      },
+      "device_profile": null
+    },
+    {
+      "id": 1,
+      "name": "BASS B",
+      "lane_ids": [
+        1
+      ],
+      "route": {
+        "output_name": null,
+        "channel": 2,
+        "sound": {
+          "enabled": false,
+          "bank_msb": 0,
+          "bank_lsb": 0,
+          "program": 0,
+          "send_on_connect": true
+        }
+      },
+      "division": "Sixteenth",
+      "swing": 0.5,
+      "direction": "Forward",
+      "arpeggiator": {
+        "enabled": false,
+        "mode": "Up",
+        "latch": false,
+        "octaves": 1,
+        "division": "Sixteenth",
+        "gate": 0.72,
+        "ratchets": 1
+      },
+      "device_profile": null
+    },
+    {
+      "id": 2,
+      "name": "CHORDS",
+      "lane_ids": [
+        2
+      ],
+      "route": {
+        "output_name": null,
+        "channel": 3,
+        "sound": {
+          "enabled": false,
+          "bank_msb": 0,
+          "bank_lsb": 0,
+          "program": 0,
+          "send_on_connect": true
+        }
+      },
+      "division": "Sixteenth",
+      "swing": 0.5,
+      "direction": "Forward",
+      "arpeggiator": {
+        "enabled": false,
+        "mode": "Up",
+        "latch": false,
+        "octaves": 1,
+        "division": "Sixteenth",
+        "gate": 0.72,
+        "ratchets": 1
+      },
+      "device_profile": null
+    },
+    {
+      "id": 3,
+      "name": "LEAD",
+      "lane_ids": [
+        3
+      ],
+      "route": {
+        "output_name": null,
+        "channel": 4,
+        "sound": {
+          "enabled": false,
+          "bank_msb": 0,
+          "bank_lsb": 0,
+          "program": 0,
+          "send_on_connect": true
+        }
+      },
+      "division": "Sixteenth",
+      "swing": 0.5,
+      "direction": "Forward",
+      "arpeggiator": {
+        "enabled": false,
+        "mode": "Up",
+        "latch": false,
+        "octaves": 1,
+        "division": "Sixteenth",
+        "gate": 0.72,
+        "ratchets": 1
+      },
+      "device_profile": null
+    },
+    {
+      "id": 4,
+      "name": "ARP",
+      "lane_ids": [
+        4
+      ],
+      "route": {
+        "output_name": null,
+        "channel": 5,
+        "sound": {
+          "enabled": false,
+          "bank_msb": 0,
+          "bank_lsb": 0,
+          "program": 0,
+          "send_on_connect": true
+        }
+      },
+      "division": "Sixteenth",
+      "swing": 0.5,
+      "direction": "Forward",
+      "arpeggiator": {
+        "enabled": true,
+        "mode": "Up",
+        "latch": false,
+        "octaves": 1,
+        "division": "Sixteenth",
+        "gate": 0.72,
+        "ratchets": 1
+      },
+      "device_profile": null
+    },
+    {
+      "id": 5,
+      "name": "AUX",
+      "lane_ids": [
+        5
+      ],
+      "route": {
+        "output_name": null,
+        "channel": 6,
+        "sound": {
+          "enabled": false,
+          "bank_msb": 0,
+          "bank_lsb": 0,
+          "program": 0,
+          "send_on_connect": true
+        }
+      },
+      "division": "Sixteenth",
+      "swing": 0.5,
+      "direction": "Forward",
+      "arpeggiator": {
+        "enabled": false,
+        "mode": "Up",
+        "latch": false,
+        "octaves": 1,
+        "division": "Sixteenth",
+        "gate": 0.72,
+        "ratchets": 1
+      },
+      "device_profile": null
+    },
+    {
+      "id": 6,
+      "name": "DRUM A",
+      "lane_ids": [
+        6
+      ],
+      "route": {
+        "output_name": null,
+        "channel": 10,
+        "sound": {
+          "enabled": false,
+          "bank_msb": 0,
+          "bank_lsb": 0,
+          "program": 0,
+          "send_on_connect": true
+        }
+      },
+      "division": "Sixteenth",
+      "swing": 0.54,
+      "direction": "Forward",
+      "arpeggiator": {
+        "enabled": false,
+        "mode": "Up",
+        "latch": false,
+        "octaves": 1,
+        "division": "Sixteenth",
+        "gate": 0.72,
+        "ratchets": 1
+      },
+      "device_profile": null
+    },
+    {
+      "id": 7,
+      "name": "DRUM B",
+      "lane_ids": [
+        7
+      ],
+      "route": {
+        "output_name": null,
+        "channel": 10,
+        "sound": {
+          "enabled": false,
+          "bank_msb": 0,
+          "bank_lsb": 0,
+          "program": 0,
+          "send_on_connect": true
+        }
+      },
+      "division": "Sixteenth",
+      "swing": 0.5,
+      "direction": "Forward",
+      "arpeggiator": {
+        "enabled": false,
+        "mode": "Up",
+        "latch": false,
+        "octaves": 1,
+        "division": "Sixteenth",
+        "gate": 0.72,
+        "ratchets": 1
+      },
+      "device_profile": null
+    }
+  ],
+  "patterns": [
+    {
+      "id": 0,
+      "chain_id": 0,
+      "name": "PATTERN 01",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 1,
+      "chain_id": 1,
+      "name": "PATTERN 01",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 2,
+      "chain_id": 2,
+      "name": "PATTERN 01",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 3,
+      "chain_id": 3,
+      "name": "PATTERN 01",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 4,
+      "chain_id": 4,
+      "name": "PATTERN 01",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 5,
+      "chain_id": 5,
+      "name": "PATTERN 01",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "chain_id": 6,
+      "name": "PATTERN 01",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 7,
+      "chain_id": 7,
+      "name": "PATTERN 01",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 8,
+      "chain_id": 0,
+      "name": "RUHE · BASS A",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 45,
+                "velocity": 126,
+                "gate": 0.74
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 90,
+                "gate": 0.75
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 82,
+                "gate": 0.8
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 92,
+                "gate": 0.76
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 38,
+                "velocity": 111,
+                "gate": 0.8
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 38,
+                "velocity": 95,
+                "gate": 0.79
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 38,
+                "velocity": 97,
+                "gate": 0.78000003
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 41,
+                "velocity": 115,
+                "gate": 0.7
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 41,
+                "velocity": 92,
+                "gate": 0.78000003
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 9,
+      "chain_id": 1,
+      "name": "RUHE · BASS B",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 45,
+                "velocity": 123,
+                "gate": 0.63
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 45,
+                "velocity": 118,
+                "gate": 0.68
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 43,
+                "velocity": 84,
+                "gate": 0.7
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 89,
+                "gate": 0.64
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 91,
+                "gate": 0.67
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 96,
+                "gate": 0.73
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 100,
+                "gate": 0.71000004
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 43,
+                "velocity": 82,
+                "gate": 0.71000004
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 10,
+      "chain_id": 2,
+      "name": "RUHE · CHORDS",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 57,
+                "velocity": 122,
+                "gate": 0.98
+              },
+              {
+                "pitch": 60,
+                "velocity": 122,
+                "gate": 0.98
+              },
+              {
+                "pitch": 64,
+                "velocity": 122,
+                "gate": 0.98
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 50,
+                "velocity": 113,
+                "gate": 0.98
+              },
+              {
+                "pitch": 53,
+                "velocity": 113,
+                "gate": 0.98
+              },
+              {
+                "pitch": 57,
+                "velocity": 113,
+                "gate": 0.98
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 11,
+      "chain_id": 3,
+      "name": "RUHE · LEAD",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 72,
+                "velocity": 114,
+                "gate": 0.87
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 67,
+                "velocity": 85,
+                "gate": 0.84999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 67,
+                "velocity": 97,
+                "gate": 0.78999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 64,
+                "velocity": 100,
+                "gate": 0.84999996
+              }
+            ],
+            "probability": 91,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 12,
+      "chain_id": 4,
+      "name": "RUHE · ARP",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 60,
+                "velocity": 110,
+                "gate": 0.59999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 64,
+                "velocity": 96,
+                "gate": 0.58
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 67,
+                "velocity": 88,
+                "gate": 0.58
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 72,
+                "velocity": 116,
+                "gate": 0.51
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 71,
+                "velocity": 97,
+                "gate": 0.51
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 74,
+                "velocity": 113,
+                "gate": 0.59
+              }
+            ],
+            "probability": 100,
+            "ratchets": 3,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 74,
+                "velocity": 93,
+                "gate": 0.58
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 60,
+                "velocity": 90,
+                "gate": 0.51
+              }
+            ],
+            "probability": 87,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 60,
+                "velocity": 82,
+                "gate": 0.59999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 67,
+                "velocity": 86,
+                "gate": 0.48999998
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 67,
+                "velocity": 99,
+                "gate": 0.53999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 13,
+      "chain_id": 5,
+      "name": "RUHE · AUX",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 84,
+                "velocity": 117,
+                "gate": 0.80999994
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 81,
+                "velocity": 84,
+                "gate": 0.87
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 76,
+                "velocity": 84,
+                "gate": 0.79999995
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 76,
+                "velocity": 87,
+                "gate": 0.84
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 76,
+                "velocity": 95,
+                "gate": 0.9
+              }
+            ],
+            "probability": 100,
+            "ratchets": 3,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 83,
+                "velocity": 100,
+                "gate": 0.84999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 14,
+      "chain_id": 6,
+      "name": "RUHE · DRUM A",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 111,
+                "gate": 0.37
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 38,
+                "velocity": 98,
+                "gate": 0.39999998
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 124,
+                "gate": 0.42
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 113,
+                "gate": 0.32
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 120,
+                "gate": 0.44
+              }
+            ],
+            "probability": 100,
+            "ratchets": 3,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 15,
+      "chain_id": 7,
+      "name": "RUHE · DRUM B",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 39,
+                "velocity": 109,
+                "gate": 0.39999998
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 42,
+                "velocity": 92,
+                "gate": 0.38
+              }
+            ],
+            "probability": 100,
+            "ratchets": 4,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 42,
+                "velocity": 94,
+                "gate": 0.42
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 16,
+      "chain_id": 0,
+      "name": "BEWEGUNG · BASS A",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 45,
+                "velocity": 122,
+                "gate": 0.76
+              }
+            ],
+            "probability": 77,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 89,
+                "gate": 0.76
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 93,
+                "gate": 0.75
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 91,
+                "gate": 0.74
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 97,
+                "gate": 0.68
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 100,
+                "gate": 0.79
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 38,
+                "velocity": 110,
+                "gate": 0.78000003
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 41,
+                "velocity": 86,
+                "gate": 0.72
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 41,
+                "velocity": 99,
+                "gate": 0.68
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 38,
+                "velocity": 120,
+                "gate": 0.78000003
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 38,
+                "velocity": 99,
+                "gate": 0.76
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 38,
+                "velocity": 90,
+                "gate": 0.79
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 17,
+      "chain_id": 1,
+      "name": "BEWEGUNG · BASS B",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 52,
+                "velocity": 114,
+                "gate": 0.67
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 55,
+                "velocity": 98,
+                "gate": 0.65
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 55,
+                "velocity": 100,
+                "gate": 0.69
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 59,
+                "velocity": 84,
+                "gate": 0.65
+              }
+            ],
+            "probability": 100,
+            "ratchets": 3,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 60,
+                "velocity": 125,
+                "gate": 0.72
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 59,
+                "velocity": 100,
+                "gate": 0.67
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 59,
+                "velocity": 90,
+                "gate": 0.72
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 53,
+                "velocity": 84,
+                "gate": 0.72
+              }
+            ],
+            "probability": 100,
+            "ratchets": 3,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 53,
+                "velocity": 123,
+                "gate": 0.67
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 55,
+                "velocity": 86,
+                "gate": 0.66
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 59,
+                "velocity": 99,
+                "gate": 0.69
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 59,
+                "velocity": 92,
+                "gate": 0.62
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 57,
+                "velocity": 123,
+                "gate": 0.62
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 59,
+                "velocity": 89,
+                "gate": 0.71000004
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 53,
+                "velocity": 97,
+                "gate": 0.66
+              }
+            ],
+            "probability": 70,
+            "ratchets": 2,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 18,
+      "chain_id": 2,
+      "name": "BEWEGUNG · CHORDS",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 57,
+                "velocity": 110,
+                "gate": 0.98
+              },
+              {
+                "pitch": 60,
+                "velocity": 110,
+                "gate": 0.98
+              },
+              {
+                "pitch": 64,
+                "velocity": 110,
+                "gate": 0.98
+              }
+            ],
+            "probability": 100,
+            "ratchets": 3,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 57,
+                "velocity": 123,
+                "gate": 0.98
+              },
+              {
+                "pitch": 60,
+                "velocity": 123,
+                "gate": 0.98
+              },
+              {
+                "pitch": 64,
+                "velocity": 123,
+                "gate": 0.98
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 62,
+                "velocity": 118,
+                "gate": 0.98
+              },
+              {
+                "pitch": 65,
+                "velocity": 118,
+                "gate": 0.98
+              },
+              {
+                "pitch": 69,
+                "velocity": 118,
+                "gate": 0.98
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 62,
+                "velocity": 125,
+                "gate": 0.91999996
+              },
+              {
+                "pitch": 65,
+                "velocity": 125,
+                "gate": 0.91999996
+              },
+              {
+                "pitch": 69,
+                "velocity": 125,
+                "gate": 0.91999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 19,
+      "chain_id": 3,
+      "name": "BEWEGUNG · LEAD",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 57,
+                "velocity": 114,
+                "gate": 0.9
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 62,
+                "velocity": 99,
+                "gate": 0.78
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 20,
+      "chain_id": 4,
+      "name": "BEWEGUNG · ARP",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 60,
+                "velocity": 124,
+                "gate": 0.53
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 64,
+                "velocity": 84,
+                "gate": 0.59999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 64,
+                "velocity": 87,
+                "gate": 0.59
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 69,
+                "velocity": 113,
+                "gate": 0.51
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 67,
+                "velocity": 100,
+                "gate": 0.53
+              }
+            ],
+            "probability": 100,
+            "ratchets": 4,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 72,
+                "velocity": 92,
+                "gate": 0.59
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 72,
+                "velocity": 100,
+                "gate": 0.55
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 62,
+                "velocity": 125,
+                "gate": 0.52
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 64,
+                "velocity": 85,
+                "gate": 0.53999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 64,
+                "velocity": 94,
+                "gate": 0.59
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 67,
+                "velocity": 92,
+                "gate": 0.52
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 65,
+                "velocity": 117,
+                "gate": 0.56
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 72,
+                "velocity": 85,
+                "gate": 0.58
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 72,
+                "velocity": 99,
+                "gate": 0.48
+              }
+            ],
+            "probability": 100,
+            "ratchets": 4,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 60,
+                "velocity": 94,
+                "gate": 0.58
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 21,
+      "chain_id": 5,
+      "name": "BEWEGUNG · AUX",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 88,
+                "velocity": 111,
+                "gate": 0.80999994
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 89,
+                "velocity": 116,
+                "gate": 0.82
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 86,
+                "velocity": 92,
+                "gate": 0.80999994
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 83,
+                "velocity": 89,
+                "gate": 0.84999996
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 81,
+                "velocity": 116,
+                "gate": 0.78999996
+              }
+            ],
+            "probability": 85,
+            "ratchets": 3,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 91,
+                "velocity": 92,
+                "gate": 0.79999995
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 22,
+      "chain_id": 6,
+      "name": "BEWEGUNG · DRUM A",
+      "lane_steps": [
+        [
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 117,
+                "gate": 0.32999998
+              }
+            ],
+            "probability": 70,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 112,
+                "gate": 0.43
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 121,
+                "gate": 0.38
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 36,
+                "velocity": 113,
+                "gate": 0.32
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          }
+        ]
+      ]
+    },
+    {
+      "id": 23,
+      "chain_id": 7,
+      "name": "BEWEGUNG · DRUM B",
+      "lane_steps": [
+        [
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 39,
+                "velocity": 88,
+                "gate": 0.38
+              }
+            ],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 43,
+                "velocity": 98,
+                "gate": 0.43
+              }
+            ],
+            "probability": 100,
+            "ratchets": 2,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 96,
+                "gate": 0.35
+              }
+            ],
+            "probability": 100,
+            "ratchets": 4,
+            "condition": null
+          },
+          {
+            "state": "Rest",
+            "notes": [],
+            "probability": 100,
+            "ratchets": 1,
+            "condition": null
+          },
+          {
+            "state": "Active",
+            "notes": [
+              {
+                "pitch": 40,
+                "velocity": 98,
+                "gate": 0.35
+              }
+            ],
+            "probability": 100,
+            "ratchets": 3,
+            "condition": null
+          }
+        ]
+      ]
+    }
+  ],
+  "active_pattern_by_chain": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+  ],
+  "scenes": [
+    {
+      "id": 0,
+      "name": "SCENE 01",
+      "pattern_by_chain": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": 1,
+      "name": "RUHE",
+      "pattern_by_chain": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 2,
+      "name": "BEWEGUNG",
+      "pattern_by_chain": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ]
+    }
+  ],
+  "active_scene": 2,
+  "scene_timeline": [],
+  "scene_launch_quantization": "NextBar",
+  "midi_clock_mode": "Internal",
+  "performance_timeline": [],
+  "performance_takes": [
+    {
+      "id": 0,
+      "name": "TAKE 01",
+      "events": [],
+      "loop_block": null
+    }
+  ],
+  "active_performance_take": 0,
+  "song_clips": [
+    {
+      "id": 0,
+      "name": "RUHE",
+      "source": {
+        "Scene": {
+          "scene_id": 1
+        }
+      },
+      "bars": 8,
+      "repeats": 1,
+      "transpose": 0,
+      "color_index": 0,
+      "transition": "Legato"
+    },
+    {
+      "id": 1,
+      "name": "BEWEGUNG",
+      "source": {
+        "Scene": {
+          "scene_id": 2
+        }
+      },
+      "bars": 8,
+      "repeats": 1,
+      "transpose": 0,
+      "color_index": 1,
+      "transition": "Legato"
+    }
+  ],
+  "song_markers": [],
+  "automation_lanes": [],
+  "generation_plan": {
+    "root": 9,
+    "scale": "NaturalMinor",
+    "seed": 1959,
+    "lane_configs": [
+      {
+        "role": "BassPulse",
+        "min_pitch": 36,
+        "max_pitch": 55,
+        "motif_length": 5,
+        "effective_length": 16,
+        "density": 78,
+        "order": 74,
+        "movement": 42,
+        "heat": 28,
+        "drift": 18,
+        "mutation": 20,
+        "lock_notes": false,
+        "lock_rhythm": false,
+        "lock_expression": false,
+        "seed_offset": 0
+      },
+      {
+        "role": "Ostinato",
+        "min_pitch": 40,
+        "max_pitch": 64,
+        "motif_length": 7,
+        "effective_length": 16,
+        "density": 72,
+        "order": 74,
+        "movement": 42,
+        "heat": 28,
+        "drift": 18,
+        "mutation": 20,
+        "lock_notes": false,
+        "lock_rhythm": false,
+        "lock_expression": false,
+        "seed_offset": 5858
+      },
+      {
+        "role": "ChordPulse",
+        "min_pitch": 48,
+        "max_pitch": 76,
+        "motif_length": 4,
+        "effective_length": 16,
+        "density": 42,
+        "order": 74,
+        "movement": 42,
+        "heat": 28,
+        "drift": 18,
+        "mutation": 20,
+        "lock_notes": false,
+        "lock_rhythm": false,
+        "lock_expression": false,
+        "seed_offset": 11716
+      },
+      {
+        "role": "CounterMelody",
+        "min_pitch": 55,
+        "max_pitch": 84,
+        "motif_length": 7,
+        "effective_length": 16,
+        "density": 46,
+        "order": 74,
+        "movement": 42,
+        "heat": 28,
+        "drift": 18,
+        "mutation": 20,
+        "lock_notes": false,
+        "lock_rhythm": false,
+        "lock_expression": false,
+        "seed_offset": 17574
+      },
+      {
+        "role": "Arpeggio",
+        "min_pitch": 48,
+        "max_pitch": 84,
+        "motif_length": 7,
+        "effective_length": 16,
+        "density": 76,
+        "order": 74,
+        "movement": 42,
+        "heat": 28,
+        "drift": 18,
+        "mutation": 20,
+        "lock_notes": false,
+        "lock_rhythm": false,
+        "lock_expression": false,
+        "seed_offset": 23432
+      },
+      {
+        "role": "MelodicSatellite",
+        "min_pitch": 60,
+        "max_pitch": 91,
+        "motif_length": 5,
+        "effective_length": 16,
+        "density": 32,
+        "order": 74,
+        "movement": 42,
+        "heat": 28,
+        "drift": 18,
+        "mutation": 20,
+        "lock_notes": false,
+        "lock_rhythm": false,
+        "lock_expression": false,
+        "seed_offset": 29290
+      },
+      {
+        "role": "DrumPulse",
+        "min_pitch": 36,
+        "max_pitch": 43,
+        "motif_length": 4,
+        "effective_length": 16,
+        "density": 48,
+        "order": 76,
+        "movement": 28,
+        "heat": 24,
+        "drift": 18,
+        "mutation": 20,
+        "lock_notes": false,
+        "lock_rhythm": false,
+        "lock_expression": false,
+        "seed_offset": 35148
+      },
+      {
+        "role": "DrumPercussion",
+        "min_pitch": 36,
+        "max_pitch": 43,
+        "motif_length": 7,
+        "effective_length": 16,
+        "density": 38,
+        "order": 76,
+        "movement": 28,
+        "heat": 46,
+        "drift": 18,
+        "mutation": 20,
+        "lock_notes": false,
+        "lock_rhythm": false,
+        "lock_expression": false,
+        "seed_offset": 41006
+      }
+    ],
+    "scene_energy": 55,
+    "progression": "Pendulum"
+  }
+}

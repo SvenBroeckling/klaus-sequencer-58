@@ -66,6 +66,31 @@ jobs:
           path: KLAUS-Sequencer-58-Windows-x64.exe
           if-no-files-found: error
 
+      - name: Build installer
+        shell: pwsh
+        run: |
+          function Find-Iscc {
+            Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          $iscc = Find-Iscc
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = Find-Iscc
+          }
+          if (-not $iscc) { throw "Inno Setup (ISCC.exe) nicht gefunden" }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" installer\klaus58.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item target\installer\KLAUS-Sequencer-58-Setup.exe KLAUS-Sequencer-58-Setup.exe
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: KLAUS-Sequencer-58-Setup
+          path: KLAUS-Sequencer-58-Setup.exe
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub release
     # Nur für Versions-Tags: baut nichts neu, sondern veröffentlicht genau die
@@ -88,6 +113,11 @@ jobs:
         with:
           name: KLAUS-Sequencer-58-Windows-x64
 
+      - name: Download installer
+        uses: actions/download-artifact@v5
+        with:
+          name: KLAUS-Sequencer-58-Setup
+
       - name: Name executable after the version
         env:
           TAG: ${{ github.ref_name }}
@@ -97,12 +127,20 @@ jobs:
             echo "::error::Release-Notiz release-notes/${TAG}.md fehlt"
             exit 1
           fi
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ "v${version}" != "$TAG" ]; then
+            echo "::error::Tag $TAG passt nicht zur Version $version in Cargo.toml"
+            exit 1
+          fi
           mv KLAUS-Sequencer-58-Windows-x64.exe "KLAUS-Sequencer-58-${TAG}.exe"
+          mv KLAUS-Sequencer-58-Setup.exe "KLAUS-Sequencer-58-Setup-${TAG}.exe"
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: KLAUS-Sequencer-58-${{ github.ref_name }}.exe
+          subject-path: |
+            KLAUS-Sequencer-58-${{ github.ref_name }}.exe
+            KLAUS-Sequencer-58-Setup-${{ github.ref_name }}.exe
 
       - name: Create release
         env:
@@ -112,17 +150,18 @@ jobs:
           set -euo pipefail
           notes="release-notes/${TAG}.md"
           exe="KLAUS-Sequencer-58-${TAG}.exe"
-          sha=$(sha256sum "$exe" | cut -d' ' -f1 | tr 'a-f' 'A-F')
-          sed "s/__SHA__/${sha}/g" "$notes" > notes.md
+          setup="KLAUS-Sequencer-58-Setup-${TAG}.exe"
+          sha() { sha256sum "$1" | cut -d' ' -f1 | tr 'a-f' 'A-F'; }
+          sed -e "s/__SHA_SETUP__/$(sha "$setup")/g" -e "s/__SHA__/$(sha "$exe")/g" "$notes" > notes.md
           headline=$(sed -n 's/^## //p' "$notes" | head -n 1)
           title="K.L.A.U.S. Sequencer 58 ${TAG} – ${headline}"
           # Wurde der Tag über die GitHub-Weboberfläche angelegt, gibt es das
           # Release schon: dann ergänzen statt neu anlegen.
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release edit "$TAG" --title "$title" --notes-file notes.md
-            gh release upload "$TAG" "$exe" --clobber
+            gh release upload "$TAG" "$setup" "$exe" --clobber
           else
-            gh release create "$TAG" "$exe" \
+            gh release create "$TAG" "$setup" "$exe" \
               --title "$title" \
               --notes-file notes.md \
               --verify-tag

@@ -97,7 +97,7 @@ impl KlausApp {
         let _ = std::fs::create_dir_all(&folder);
         if let Some(path) = rfd::FileDialog::new()
             .set_title("K.L.A.U.S.-Projekt speichern")
-            .add_filter("K.L.A.U.S.-Projekt", &["json"])
+            .add_filter("K.L.A.U.S.-Projekt", &["klaus58", "json"])
             .set_directory(&folder)
             .set_file_name(project_file_name(&self.project.title))
             .save_file()
@@ -109,7 +109,7 @@ impl KlausApp {
     pub(super) fn open_project(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .set_title("K.L.A.U.S.-Projekt öffnen")
-            .add_filter("K.L.A.U.S.-Projekt", &["json"])
+            .add_filter("K.L.A.U.S.-Projekt", &["klaus58", "json"])
             .set_directory(self.settings.projects_dir())
             .pick_file()
         else {
