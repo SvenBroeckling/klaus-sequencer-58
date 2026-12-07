@@ -307,4 +307,42 @@ impl KlausApp {
             Err(error) => self.preset_status = error,
         }
     }
+
+    /// Sichert eine Drum-Belegung als eigenes Geräteprofil und gibt der Kette
+    /// die bereinigte Fassung.
+    pub(super) fn store_device_profile(&mut self, chain_index: usize, profile: &DeviceProfile) {
+        let mut library = self.preset_library.clone();
+        let stored = match library.store_device(profile) {
+            Ok(stored) => stored,
+            Err(error) => {
+                self.device_status = error;
+                return;
+            }
+        };
+        match save_presets(&library, &self.preset_path) {
+            Ok(()) => {
+                self.preset_library = library;
+                if let Some(chain) = self.project.chains.get_mut(chain_index) {
+                    chain.device_profile = Some(stored.clone());
+                }
+                self.device_name_input.clear();
+                self.device_status = format!("{} GESICHERT", stored.name);
+            }
+            Err(error) => self.device_status = error,
+        }
+    }
+
+    pub(super) fn remove_device_profile(&mut self, name: &str) {
+        let mut library = self.preset_library.clone();
+        if !library.remove_device(name) {
+            return;
+        }
+        match save_presets(&library, &self.preset_path) {
+            Ok(()) => {
+                self.preset_library = library;
+                self.device_status = format!("{name} AUS DER BIBLIOTHEK GELÖSCHT");
+            }
+            Err(error) => self.device_status = error,
+        }
+    }
 }

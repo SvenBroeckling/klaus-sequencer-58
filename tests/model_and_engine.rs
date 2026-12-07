@@ -354,3 +354,82 @@ fn steps_without_condition_deserialize_from_older_projects() {
     let step: Step = serde_json::from_str(json).expect("Step ohne Bedingung");
     assert_eq!(step.condition, None);
 }
+
+#[test]
+fn tr8_profile_matches_the_roland_midi_chart() {
+    use klaus_sequencer_58::model::DeviceProfile;
+    let tr8 = DeviceProfile::roland_tr8();
+    let pitches: Vec<u8> = tr8.drum_notes.iter().map(|note| note.pitch).collect();
+    // TR-8 MIDI Implementation Chart 1.10: BD 36, RS 37, SD 38, HC 39, CH 42,
+    // LT 43, OH 46, MT 47, CC 49, HT 50, RC 51.
+    assert_eq!(pitches, vec![36, 37, 38, 39, 42, 43, 46, 47, 49, 50, 51]);
+    assert_eq!(tr8.label_for(46), Some("OH · OPEN HH"));
+    assert_eq!(tr8.normalized(), tr8);
+}
+
+#[test]
+fn chains_without_device_profile_deserialize_from_older_projects() {
+    let project = Project::demo();
+    let mut value = serde_json::to_value(&project.chains[6]).expect("Kette");
+    value
+        .as_object_mut()
+        .expect("Objekt")
+        .remove("device_profile");
+    let chain: klaus_sequencer_58::model::Chain =
+        serde_json::from_value(value).expect("Kette ohne Profil");
+    assert_eq!(chain.device_profile, None);
+}
+
+#[test]
+fn factory_profiles_match_their_sources_and_are_clean() {
+    use klaus_sequencer_58::model::DeviceProfile;
+    use klaus_sequencer_58::presets::factory_device_profiles;
+    let pitches = |profile: &DeviceProfile| -> Vec<u8> {
+        profile.drum_notes.iter().map(|note| note.pitch).collect()
+    };
+
+    // General MIDI Level 1: 47 Percussion-Klänge auf 35–81.
+    let gm = DeviceProfile::general_midi();
+    assert_eq!(pitches(&gm), (35..=81).collect::<Vec<u8>>());
+    assert_eq!(gm.label_for(42), Some("CLOSED HI-HAT"));
+    assert_eq!(gm.label_for(46), Some("OPEN HI-HAT"));
+    assert_eq!(gm.label_for(56), Some("COWBELL"));
+    assert_eq!(gm.label_for(81), Some("OPEN TRIANGLE"));
+
+    let kit = DeviceProfile::general_midi_drumkit();
+    assert_eq!(kit.drum_notes.len(), 22);
+    assert!(kit.label_for(44).is_some() && kit.label_for(59).is_some());
+    assert!(kit.label_for(54).is_none() && kit.label_for(56).is_none());
+
+    // TR-8S Chart 1.10 (2018): gleiche Hauptnoten wie die TR-8.
+    assert_eq!(
+        pitches(&DeviceProfile::roland_tr8s()),
+        pitches(&DeviceProfile::roland_tr8())
+    );
+    // TR-06 Chart 1.00 (2020).
+    assert_eq!(
+        pitches(&DeviceProfile::roland_tr06()),
+        vec![36, 38, 42, 46, 47, 49, 50]
+    );
+    // volca beats Chart 1.00 (2013): nur sieben Parts mit Notennummer.
+    assert_eq!(
+        pitches(&DeviceProfile::korg_volca_beats()),
+        vec![36, 38, 39, 42, 43, 46, 50]
+    );
+    // RD-8 Bedienungsanleitung S. 15.
+    let rd8 = DeviceProfile::behringer_rd8();
+    assert_eq!(
+        pitches(&rd8),
+        vec![36, 37, 39, 40, 42, 45, 46, 47, 50, 51, 56]
+    );
+    assert_eq!(rd8.label_for(40), Some("SNARE"));
+
+    let factory = factory_device_profiles();
+    for profile in &factory {
+        assert_eq!(&profile.normalized(), profile, "{} unsauber", profile.name);
+    }
+    let mut names: Vec<&str> = factory.iter().map(|p| p.name.as_str()).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), factory.len());
+}

@@ -119,6 +119,11 @@ impl KlausApp {
                         let mut store_arp_preset: Option<ArpPreset> = None;
                         let mut remove_arp_preset: Option<String> = None;
                         let arp_presets = self.preset_library.all_arp_presets();
+                        let device_profiles = self.preset_library.all_device_profiles();
+                        let mut store_device_profile: Option<(usize, DeviceProfile)> = None;
+                        let mut remove_device_profile: Option<String> = None;
+                        let selected_is_drums =
+                            self.project.lanes[self.selected_lane].kind == LaneKind::Drums;
                         let mut render_arp = false;
                         let mut switch_pattern = None;
                         let mut send_sound = None;
@@ -359,6 +364,160 @@ impl KlausApp {
                                 chain.swing = swing_percent / 100.0;
                             }
 
+                            if selected_is_drums {
+                                ui.separator();
+                                ui.label(
+                                    RichText::new("GERÄTEPROFIL").color(theme::ORANGE).size(10.0),
+                                );
+                                let modified = chain.device_profile.as_ref().is_some_and(|profile| {
+                                    !device_profiles.iter().any(|(_, known)| known == profile)
+                                });
+                                let current = chain.device_profile.as_ref().map_or_else(
+                                    || "STANDARD".to_owned(),
+                                    |profile| {
+                                        if modified {
+                                            format!("{} · GEÄNDERT", profile.name)
+                                        } else {
+                                            profile.name.clone()
+                                        }
+                                    },
+                                );
+                                egui::ComboBox::from_id_salt("device_profile")
+                                    .width(ui.available_width())
+                                    .selected_text(current)
+                                    .show_ui(ui, |ui| {
+                                        if ui
+                                            .selectable_label(
+                                                chain.device_profile.is_none(),
+                                                "STANDARD",
+                                            )
+                                            .clicked()
+                                        {
+                                            chain.device_profile = None;
+                                            self.device_status = "STANDARD-BELEGUNG".to_owned();
+                                        }
+                                        for (factory, profile) in &device_profiles {
+                                            let label = if *factory {
+                                                format!("WERK · {}", profile.name)
+                                            } else {
+                                                profile.name.clone()
+                                            };
+                                            if ui
+                                                .selectable_label(
+                                                    chain.device_profile.as_ref() == Some(profile),
+                                                    label,
+                                                )
+                                                .clicked()
+                                            {
+                                                chain.device_profile = Some(profile.clone());
+                                                self.device_status =
+                                                    format!("{} GEWÄHLT", profile.name);
+                                            }
+                                        }
+                                    });
+                                egui::CollapsingHeader::new("BELEGUNG BEARBEITEN")
+                                    .id_salt("device_profile_editor")
+                                    .show(ui, |ui| {
+                                        if chain.device_profile.is_none()
+                                            && ui
+                                                .add(
+                                                    egui::Button::new("STANDARD ANPASSEN")
+                                                        .min_size(egui::vec2(0.0, 32.0)),
+                                                )
+                                                .clicked()
+                                        {
+                                            chain.device_profile = Some(DeviceProfile::standard());
+                                        }
+                                        let Some(profile) = chain.device_profile.as_mut() else {
+                                            return;
+                                        };
+                                        let mut remove_row = None;
+                                        for (row, note) in profile.drum_notes.iter_mut().enumerate()
+                                        {
+                                            ui.horizontal(|ui| {
+                                                ui.add_sized(
+                                                    [48.0, 28.0],
+                                                    egui::DragValue::new(&mut note.pitch)
+                                                        .range(0..=127),
+                                                );
+                                                ui.add_sized(
+                                                    [112.0, 28.0],
+                                                    egui::TextEdit::singleline(&mut note.label),
+                                                );
+                                                if ui
+                                                    .add_sized([30.0, 28.0], egui::Button::new("X"))
+                                                    .clicked()
+                                                {
+                                                    remove_row = Some(row);
+                                                }
+                                            });
+                                        }
+                                        if let Some(row) = remove_row {
+                                            profile.drum_notes.remove(row);
+                                        }
+                                        if ui
+                                            .add(
+                                                egui::Button::new("ZEILE HINZU")
+                                                    .min_size(egui::vec2(0.0, 32.0)),
+                                            )
+                                            .clicked()
+                                        {
+                                            let next = profile
+                                                .drum_notes
+                                                .iter()
+                                                .map(|note| note.pitch.saturating_add(1))
+                                                .max()
+                                                .unwrap_or(36)
+                                                .min(127);
+                                            profile.drum_notes.push(DrumNote::new(next, ""));
+                                        }
+                                        ui.horizontal(|ui| {
+                                            ui.add_sized(
+                                                [118.0, 32.0],
+                                                egui::TextEdit::singleline(
+                                                    &mut self.device_name_input,
+                                                )
+                                                .hint_text("PROFILNAME"),
+                                            );
+                                            if ui
+                                                .add(
+                                                    egui::Button::new("SICHERN")
+                                                        .min_size(egui::vec2(0.0, 32.0)),
+                                                )
+                                                .clicked()
+                                            {
+                                                let mut stored = profile.clone();
+                                                if !self.device_name_input.trim().is_empty() {
+                                                    stored.name = self.device_name_input.clone();
+                                                }
+                                                store_device_profile = Some((chain_index, stored));
+                                            }
+                                        });
+                                        if let Some((false, known)) = device_profiles
+                                            .iter()
+                                            .find(|(_, known)| known.name == profile.name)
+                                            && ui
+                                                .add(
+                                                    egui::Button::new(format!(
+                                                        "{} LÖSCHEN",
+                                                        known.name
+                                                    ))
+                                                    .min_size(egui::vec2(0.0, 32.0)),
+                                                )
+                                                .clicked()
+                                        {
+                                            remove_device_profile = Some(known.name.clone());
+                                        }
+                                    });
+                                if !self.device_status.is_empty() {
+                                    ui.label(
+                                        RichText::new(&self.device_status)
+                                            .color(theme::MUTED)
+                                            .size(9.0),
+                                    );
+                                }
+                            }
+
                             ui.separator();
                             ui.label(RichText::new("ARPEGGIATOR").color(theme::ORANGE).size(10.0));
                             ui.checkbox(&mut chain.arpeggiator.enabled, "LIVE ARP AKTIV");
@@ -508,6 +667,12 @@ impl KlausApp {
                         }
                         if let Some(name) = remove_arp_preset {
                             self.remove_arp_preset(&name);
+                        }
+                        if let Some((chain_index, profile)) = store_device_profile {
+                            self.store_device_profile(chain_index, &profile);
+                        }
+                        if let Some(name) = remove_device_profile {
+                            self.remove_device_profile(&name);
                         }
                         if link_with_next {
                             self.transport.engine.stop();

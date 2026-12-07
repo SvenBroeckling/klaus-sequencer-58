@@ -421,6 +421,242 @@ pub struct MidiRoute {
     pub sound: MidiSoundTarget,
 }
 
+/// Eine Zeile im Drum-Piano-Roll: MIDI-Note und ihr Name am Gerät.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrumNote {
+    pub pitch: u8,
+    pub label: String,
+}
+
+impl DrumNote {
+    pub fn new(pitch: u8, label: &str) -> Self {
+        Self {
+            pitch: pitch.min(127),
+            label: label.to_owned(),
+        }
+    }
+}
+
+/// Benanntes Geräteprofil mit der Notenbelegung eines Drumcomputers.
+///
+/// Eine Kette trägt eine Kopie ihres Profils im Projekt, damit ein Projekt
+/// auch ohne die Preset-Bibliothek des eigenen Rechners vollständig bleibt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceProfile {
+    pub name: String,
+    pub drum_notes: Vec<DrumNote>,
+}
+
+impl DeviceProfile {
+    /// Die Belegung, die das Drum-Piano-Roll ohne Profil zeigt.
+    pub fn standard() -> Self {
+        Self {
+            name: "STANDARD".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "KICK"),
+                DrumNote::new(37, "RIM"),
+                DrumNote::new(38, "SNARE"),
+                DrumNote::new(39, "CLAP"),
+                DrumNote::new(40, "SNARE 2"),
+                DrumNote::new(41, "TOM"),
+                DrumNote::new(42, "CLOSED HH"),
+                DrumNote::new(43, "TOM 2"),
+            ],
+        }
+    }
+
+    /// Roland TR-8, laut MIDI-Implementierungstabelle Version 1.10 (2014).
+    pub fn roland_tr8() -> Self {
+        Self {
+            name: "ROLAND TR-8".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "BD · BASS DRUM"),
+                DrumNote::new(37, "RS · RIM SHOT"),
+                DrumNote::new(38, "SD · SNARE"),
+                DrumNote::new(39, "HC · HAND CLAP"),
+                DrumNote::new(42, "CH · CLOSED HH"),
+                DrumNote::new(43, "LT · LOW TOM"),
+                DrumNote::new(46, "OH · OPEN HH"),
+                DrumNote::new(47, "MT · MID TOM"),
+                DrumNote::new(49, "CC · CRASH"),
+                DrumNote::new(50, "HT · HIGH TOM"),
+                DrumNote::new(51, "RC · RIDE"),
+            ],
+        }
+    }
+
+    /// Roland TR-8S, laut MIDI-Implementierungstabelle Version 1.10 (2018).
+    pub fn roland_tr8s() -> Self {
+        Self {
+            name: "ROLAND TR-8S".to_owned(),
+            ..Self::roland_tr8()
+        }
+    }
+
+    /// Roland TR-06, laut MIDI-Implementierungstabelle Version 1.00 (2020).
+    pub fn roland_tr06() -> Self {
+        Self {
+            name: "ROLAND TR-06".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "BD · BASS DRUM"),
+                DrumNote::new(38, "SD · SNARE"),
+                DrumNote::new(42, "CH · CLOSED HH"),
+                DrumNote::new(46, "OH · OPEN HH"),
+                DrumNote::new(47, "LT · LOW TOM"),
+                DrumNote::new(49, "CY · CYMBAL"),
+                DrumNote::new(50, "HT · HIGH TOM"),
+            ],
+        }
+    }
+
+    /// Korg volca beats, laut MIDI-Implementierungstabelle Version 1.00 (2013).
+    /// Claves, Agogo und Crash haben dort keine Notennummer.
+    pub fn korg_volca_beats() -> Self {
+        Self {
+            name: "KORG VOLCA BEATS".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "KICK"),
+                DrumNote::new(38, "SNARE"),
+                DrumNote::new(39, "CLAP"),
+                DrumNote::new(42, "CLOSED HAT"),
+                DrumNote::new(43, "LO TOM"),
+                DrumNote::new(46, "OPEN HAT"),
+                DrumNote::new(50, "HI TOM"),
+            ],
+        }
+    }
+
+    /// Behringer RD-8, laut Bedienungsanleitung (MIDI-Notenliste, S. 15).
+    pub fn behringer_rd8() -> Self {
+        Self {
+            name: "BEHRINGER RD-8".to_owned(),
+            drum_notes: vec![
+                DrumNote::new(36, "BASS DRUM"),
+                DrumNote::new(37, "RIMSHOT / CLAVES"),
+                DrumNote::new(39, "CLAP / MARACAS"),
+                DrumNote::new(40, "SNARE"),
+                DrumNote::new(42, "CLOSED HH"),
+                DrumNote::new(45, "LOW TOM / CONGA"),
+                DrumNote::new(46, "OPEN HH"),
+                DrumNote::new(47, "MID TOM / CONGA"),
+                DrumNote::new(50, "HIGH TOM / CONGA"),
+                DrumNote::new(51, "CYMBAL"),
+                DrumNote::new(56, "COWBELL"),
+            ],
+        }
+    }
+
+    /// General MIDI Level 1, vollständige Percussion-Belegung 35–81.
+    pub fn general_midi() -> Self {
+        const NAMES: [&str; 47] = [
+            "ACOUSTIC BASS DRUM",
+            "BASS DRUM 1",
+            "SIDE STICK",
+            "ACOUSTIC SNARE",
+            "HAND CLAP",
+            "ELECTRIC SNARE",
+            "LOW FLOOR TOM",
+            "CLOSED HI-HAT",
+            "HIGH FLOOR TOM",
+            "PEDAL HI-HAT",
+            "LOW TOM",
+            "OPEN HI-HAT",
+            "LOW-MID TOM",
+            "HI-MID TOM",
+            "CRASH CYMBAL 1",
+            "HIGH TOM",
+            "RIDE CYMBAL 1",
+            "CHINESE CYMBAL",
+            "RIDE BELL",
+            "TAMBOURINE",
+            "SPLASH CYMBAL",
+            "COWBELL",
+            "CRASH CYMBAL 2",
+            "VIBRASLAP",
+            "RIDE CYMBAL 2",
+            "HI BONGO",
+            "LOW BONGO",
+            "MUTE HI CONGA",
+            "OPEN HI CONGA",
+            "LOW CONGA",
+            "HIGH TIMBALE",
+            "LOW TIMBALE",
+            "HIGH AGOGO",
+            "LOW AGOGO",
+            "CABASA",
+            "MARACAS",
+            "SHORT WHISTLE",
+            "LONG WHISTLE",
+            "SHORT GUIRO",
+            "LONG GUIRO",
+            "CLAVES",
+            "HI WOOD BLOCK",
+            "LOW WOOD BLOCK",
+            "MUTE CUICA",
+            "OPEN CUICA",
+            "MUTE TRIANGLE",
+            "OPEN TRIANGLE",
+        ];
+        Self {
+            name: "GENERAL MIDI".to_owned(),
+            drum_notes: NAMES
+                .iter()
+                .enumerate()
+                .map(|(index, name)| DrumNote::new(35 + index as u8, name))
+                .collect(),
+        }
+    }
+
+    /// Das Schlagzeug-Kernstück von General MIDI: Noten 35–59 ohne Percussion.
+    pub fn general_midi_drumkit() -> Self {
+        let mut profile = Self::general_midi();
+        profile.name = "GENERAL MIDI · DRUMKIT".to_owned();
+        profile
+            .drum_notes
+            .retain(|note| note.pitch <= 59 && !matches!(note.pitch, 54 | 56 | 58));
+        profile
+    }
+
+    /// Bereinigt ein Profil: Namen in Großbuchstaben, jede Note nur einmal,
+    /// aufsteigend sortiert, leere Namen werden zu „MIDI n“.
+    pub fn normalized(&self) -> Self {
+        let clean = |text: &str| {
+            text.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_uppercase()
+        };
+        let mut drum_notes: Vec<DrumNote> = Vec::new();
+        for note in &self.drum_notes {
+            let pitch = note.pitch.min(127);
+            if drum_notes.iter().any(|existing| existing.pitch == pitch) {
+                continue;
+            }
+            let label = clean(&note.label);
+            drum_notes.push(DrumNote {
+                pitch,
+                label: if label.is_empty() {
+                    format!("MIDI {pitch}")
+                } else {
+                    label
+                },
+            });
+        }
+        drum_notes.sort_by_key(|note| note.pitch);
+        Self {
+            name: clean(&self.name),
+            drum_notes,
+        }
+    }
+
+    pub fn label_for(&self, pitch: u8) -> Option<&str> {
+        self.drum_notes
+            .iter()
+            .find(|note| note.pitch == pitch)
+            .map(|note| note.label.as_str())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Chain {
     pub id: usize,
@@ -432,6 +668,9 @@ pub struct Chain {
     pub direction: Direction,
     #[serde(default)]
     pub arpeggiator: ArpeggiatorSettings,
+    /// Notenbelegung des angeschlossenen Drumcomputers; `None` = Standard.
+    #[serde(default)]
+    pub device_profile: Option<DeviceProfile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -716,6 +955,7 @@ impl Project {
                 } else {
                     ArpeggiatorSettings::default()
                 },
+                device_profile: None,
             })
             .collect();
 
@@ -1238,6 +1478,7 @@ impl Project {
                 swing: self.global_swing.clamp(0.5, 0.75),
                 direction: Direction::Forward,
                 arpeggiator: ArpeggiatorSettings::default(),
+                device_profile: None,
             });
             next_id += 1;
         }

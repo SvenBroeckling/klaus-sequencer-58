@@ -405,6 +405,24 @@ Ein einzelner Step kann mehrere Noten tragen. Damit sind Akkorde, Cluster, Oktav
 
 Auch Drum-Reihen besitzen ein Piano-Roll. Externe Drumcomputer lassen sich dadurch vollständig über MIDI-Notennummern programmieren, statt auf eine einzige fest verdrahtete Note pro Reihe reduziert zu werden.
 
+### Geräteprofile für Drumcomputer
+
+Welche Zeilen das Drum-Piano-Roll zeigt und wie sie heißen, bestimmt das Geräteprofil der Kette. Ohne Profil gilt die Standardbelegung von Note 36 bis 43. Werks-Profile gibt es für:
+
+| Profil | Noten | Quelle |
+|---|---|---|
+| GENERAL MIDI | alle 47 Percussion-Klänge, 35–81 | General MIDI System Level 1 |
+| GENERAL MIDI · DRUMKIT | 22 Schlagzeugklänge, 35–59 ohne Tambourine, Cowbell, Vibraslap | General MIDI System Level 1 |
+| ROLAND TR-8 | BD, RS, SD, HC, CH, LT, OH, MT, CC, HT, RC | MIDI Implementation Chart 1.10 (2014) |
+| ROLAND TR-8S | wie TR-8 | MIDI Implementation Chart 1.10 (2018) |
+| ROLAND TR-06 | BD, SD, CH, OH, LT, CY, HT | MIDI Implementation Chart 1.00 (2020) |
+| KORG VOLCA BEATS | Kick, Snare, Clap, Hats, Toms | MIDI Implementation Chart 1.00 (2013); Claves, Agogo und Crash haben dort keine Notennummer |
+| BEHRINGER RD-8 | 11 Instrumente inklusive Cowbell | Bedienungsanleitung, MIDI-Notenliste |
+
+Für Klangerzeuger mit mehreren Drum-Kits auf unterschiedlichen Belegungen, etwa die Rhythm-Sets eines Roland JV-2080, passt für GM-Kits das GM-Profil; für die übrigen Kits lässt sich die Belegung unter **BELEGUNG BEARBEITEN** nachbauen und als eigenes Profil sichern. Noten, die in der Reihe vorkommen, aber nicht im Profil stehen, erscheinen zusätzlich als `MIDI n`, damit nichts unsichtbar weiterspielt.
+
+Im Inspector wählt **GERÄTEPROFIL** die Belegung einer Drum-Kette. Unter **BELEGUNG BEARBEITEN** lassen sich Noten und Namen ändern, Zeilen ergänzen oder entfernen und das Ergebnis mit einem Namen als eigenes Profil sichern. Eigene Profile liegen in derselben projektübergreifenden Bibliothek wie die Arp-Presets. Die Kette selbst trägt eine Kopie ihres Profils im Projekt, sodass ein Projekt auch auf einem anderen Rechner ohne diese Bibliothek richtig beschriftet bleibt.
+
 Die kompakte geteilte Ansicht lässt sich mit **GROSS ÖFFNEN** in einen frei skalierbaren Arbeitsbereich überführen. Dort kann direkt zwischen allen acht Reihen gewechselt werden. **VOLLBILD** nutzt die gesamte App-Fläche; **FENSTER** stellt anschließend die vorherige Größe wieder her. Beide Ansichten bearbeiten dasselbe Notenraster und unterstützen Touch, Mausklick und vertikales Scrollen.
 
 ### Auswahl, Kopieren und Einfügen
@@ -483,8 +501,9 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Bereich | Stand v0.10 | Nächste Schritte | Später |
 |---|---:|---|---|
 | Standalone Windows | ✅ | Installer/Signierung | weitere Desktop-Plattformen |
-| MIDI In/Out | ✅ | stabilere Geräteprofile | erweiterte Routing-Matrix |
-| Bank/Program Change | ✅ | benannte Geräteprofile | gerätespezifische Patch-Bibliotheken |
+| MIDI In/Out | ✅ | Geräteprofile mit Port und Kanal | erweiterte Routing-Matrix |
+| Bank/Program Change | ✅ | Bank-Select-Verhalten im Geräteprofil | gerätespezifische Patch-Bibliotheken |
+| Geräteprofile | Drum-Notenbelegung, Werks-Profil TR-8 ✅ | weitere geprüfte Werks-Profile | Notenbereiche für Melodiegeräte |
 | MIDI-Clock | Sequencer-Thread mit Vorausplanung ✅ | Clock-Offset und Diagnose | Ableton Link prüfen |
 | Polyphone Steps | ✅ | Notenauswahl innerhalb eines Steps | MPE-Prüfung |
 | Piano-Roll | geteilt/groß/Vollbild, Bereichsauswahl, Kopieren/Einfügen, Transponieren ✅ | Kopieren zwischen Reihen per Drag | Ausdruckswerkzeuge |
@@ -610,7 +629,7 @@ Standardpfad unter Windows:
 
 Falls `%LOCALAPPDATA%` nicht verfügbar ist, wird `%APPDATA%` und anschließend das temporäre Systemverzeichnis verwendet.
 
-Eigene Presets liegen projektübergreifend im selben Ordner in `presets.klaus58.json` und werden ebenfalls erst vollständig geschrieben, bevor sie die alte Datei ersetzen.
+Eigene Arp-Presets und Geräteprofile liegen projektübergreifend im selben Ordner in `presets.klaus58.json` und werden ebenfalls erst vollständig geschrieben, bevor sie die alte Datei ersetzen.
 
 ## Mitmachen
 
