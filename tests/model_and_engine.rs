@@ -1,7 +1,7 @@
 use klaus_sequencer_58::engine::{next_timed_index, probability_hits};
 use klaus_sequencer_58::model::{
     ClipTransition, GeneratorRole, PerformanceAction, PerformanceEvent, PerformanceLoop, Project,
-    SongClipSource, Step, StepState,
+    SongClipSource, Step, StepState, TrigCondition,
 };
 
 #[test]
@@ -329,4 +329,28 @@ fn scene_timeline_entries_keep_order_duration_and_independent_identity() {
     assert_eq!(project.scene_timeline[duplicate].scene_id, scene_id);
     assert_eq!(project.scene_timeline[duplicate].bars, 6);
     assert_eq!(project.scene_timeline_length_pulses(), 12 * 96);
+}
+
+#[test]
+fn ab_conditions_fire_in_their_pass_and_clamp_invalid_values() {
+    let fired = |condition: TrigCondition| -> Vec<u64> {
+        (0..8).filter(|pass| condition.fires(*pass)).collect()
+    };
+    assert_eq!(fired(TrigCondition::new(1, 2)), vec![0, 2, 4, 6]);
+    assert_eq!(fired(TrigCondition::new(2, 2)), vec![1, 3, 5, 7]);
+    assert_eq!(fired(TrigCondition::new(3, 4)), vec![2, 6]);
+    assert_eq!(fired(TrigCondition::new(1, 8)), vec![0]);
+
+    let clamped = TrigCondition::new(9, 12);
+    assert_eq!((clamped.a, clamped.b), (8, 8));
+    assert_eq!(TrigCondition::new(0, 1).label(), "1:2");
+    // Auch eine von Hand verbogene Projektdatei darf nicht durch null teilen.
+    assert!(TrigCondition { a: 0, b: 0 }.fires(0));
+}
+
+#[test]
+fn steps_without_condition_deserialize_from_older_projects() {
+    let json = r#"{"state":"Active","notes":[],"probability":100,"ratchets":1}"#;
+    let step: Step = serde_json::from_str(json).expect("Step ohne Bedingung");
+    assert_eq!(step.condition, None);
 }

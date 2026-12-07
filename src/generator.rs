@@ -109,6 +109,7 @@ fn generate_candidate(
             notes,
             probability,
             ratchets,
+            condition: None,
         });
     }
 

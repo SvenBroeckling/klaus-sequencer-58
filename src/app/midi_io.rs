@@ -212,6 +212,7 @@ impl KlausApp {
                 }],
                 probability: 100,
                 ratchets: chain.arpeggiator.ratchets,
+                condition: None,
             };
         }
         match self.project.add_chain_pattern(
