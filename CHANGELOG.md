@@ -1,24 +1,20 @@
 # Changelog
 
-## Unveröffentlicht – auf dem Weg zu 0.10
+## 0.10.0 – Klaus bekommt ein eigenes Uhrwerk
 
-- Transportlogik aus `app.rs` in das neue Modul `src/transport.rs` verlagert: Transportzeit, MIDI-Clock-Modi, Szenenquantisierung, Performance Capture sowie Take-, Song- und Timeline-Wiedergabe
-- das Modul kennt weder egui noch MIDI-Ports; Panic- und Realtime-Nachrichten werden als Ausgaben gesammelt und von der Anwendung weitergereicht
-- elf neue Headless-Tests für Clock, Master-Realtime-Nachrichten, Follower, Szenenquantisierung, Aufnahme und Wiedergabe von Takes, Take-Schleifen und Songwiedergabe
-- eigener Sequencer-Thread (`src/sequencer.rs`): plant Noten, Ratchets, Gates, MIDI-Clock und Panic 25 ms im Voraus mit exakten Zeitpunkten, unabhängig von der Bildwiederholung
+- eigener Sequencer-Thread (`src/sequencer.rs`): plant Steps, Ratchets, Gates, Arpeggiator, MIDI-Clock und Panic 25 ms im Voraus mit exakten Zeitpunkten, unabhängig von der Bildwiederholung
+- Transportlogik aus `app.rs` in das Modul `src/transport.rs` verlagert: Transportzeit, MIDI-Clock-Modi, Szenenquantisierung, Performance Capture sowie Take-, Song- und Timeline-Wiedergabe; ohne Fenster- und MIDI-Port-Abhängigkeit
+- Live-Arpeggiator als eigenes Modul (`src/arpeggiator.rs`); Arp-Noten und Arp-Ratchets werden wie Steps vorausgeplant
 - Engine-Trigger und Transportausgaben tragen ihren genauen Zeitpunkt innerhalb des Planungsfensters
-- der Transport verarbeitet jeden Clock-Puls einzeln; Szenen-, Clip- und Take-Ereignisse liegen damit exakt auf ihrem Puls
+- der Transport verarbeitet jeden Clock-Puls einzeln; Szenen-, Clip- und Take-Ereignisse liegen exakt auf ihrem Puls
 - Master-Clock-Pulse werden einzeln und gleichmäßig verteilt statt gebündelt pro Frame gesendet
-- Clipwechsel im Song senden ihr Panic genau auf der Taktgrenze statt beim nächsten Frame
-- nach einer Blockade läuft die Zeit nahtlos weiter; verspätete Noten werden verworfen statt nachgeholt, verspätete Clock-Pulse sofort nachgereicht
-- MIDI-Worker schläft mit hochauflösenden Timern statt mit dem 15,6-ms-System-Timer, sobald Nachrichten anstehen
-- Patternwechsel im Inspector beenden klingende Noten, ohne bereits geplante Steps anderer Ketten zu verwerfen
-- Live-Arpeggiator als eigenes Modul (`src/arpeggiator.rs`) im Sequencer-Thread: Arp-Noten und Arp-Ratchets werden wie Steps mit exakten Zeitpunkten vorausgeplant
+- Clipwechsel im Song senden ihr Panic genau auf der Taktgrenze
 - Follower-Modus: Clock, Start, Continue und Stop gehen vom MIDI-Eingang direkt an den Sequencer-Thread; das Tempo wird aus den tatsächlichen Empfangszeitpunkten geschätzt
-- Latch löschen beendet klingende Noten, ohne vorausgeplante Steps zu verwerfen
-- 14 neue Timingtests, unter anderem Noten und Clock-Pulse auf die Mikrosekunde genau bei unregelmäßigem Thread-Takt
-- acht weitere Tests für Arp-Raster, Arp-Ratchets, Latch, Arp-Neustart, Follower-Tempo, Start/Stop über externe Clock
-- Projektformat unverändert
+- MIDI-Worker schläft mit hochauflösenden Timern statt mit dem 15,6-ms-System-Timer, sobald Nachrichten anstehen
+- nach einer Blockade, etwa durch einen Dateidialog, läuft die Zeit nahtlos weiter; verspätete Noten werden verworfen statt nachgeholt, verspätete Clock-Pulse sofort nachgereicht
+- Patternwechsel im Inspector und Latch löschen beenden klingende Noten, ohne bereits geplante Steps zu verwerfen
+- 33 neue Tests für Transport, Timing, Arpeggiator und Follower-Modus, unter anderem Noten und Clock-Pulse auf die Mikrosekunde genau bei unregelmäßigem Thread-Takt
+- Projektformat unverändert (8)
 
 ## 0.9.6 – Klaus räumt die Fahrpläne auf
 
