@@ -765,6 +765,27 @@ Weitere Unterschiede zu Windows:
 - Der Projektordner liegt im XDG-Dokumente-Ordner, etwa `~/Dokumente/KLAUS Sequencer 58`.
 - Startmenü-Eintrag und Dateizuordnung für `.klaus58` gibt es noch nicht.
 
+#### Klang mit FluidSynth
+
+K.L.A.U.S. erzeugt selbst keinen Ton, er schickt MIDI an einen Port, und erst ein Synthesizer daran macht daraus Klang. Auf einem frischen Linux gibt es meist nur den Port "Midi Through", der die Noten weiterreicht, ohne dass jemand zuhört. Ohne Hardware-Synth hilft FluidSynth mit einer General-MIDI-SoundFont:
+
+```bash
+# Debian, Ubuntu (SoundFont unter /usr/share/sounds/sf2/)
+sudo apt install fluidsynth fluid-soundfont-gm
+# Fedora
+sudo dnf install fluidsynth fluid-soundfont-gm
+# Arch
+sudo pacman -S fluidsynth soundfont-fluid
+```
+
+FluidSynth läuft dann als ALSA-MIDI-Client und gibt über PulseAudio bzw. PipeWire aus:
+
+```bash
+fluidsynth -a pulseaudio -m alsa_seq -i -s /usr/share/soundfonts/FluidR3_GM.sf2
+```
+
+In K.L.A.U.S. die MIDI-Ports aktualisieren, den Ausgang "FLUID Synth" wählen, verbinden und Play drücken. Ohne Programmwechsel klingt jeder Kanal wie ein Klavier, Kanal 10 spielt Schlagzeug. Andere Instrumente wählt man über die [Bank- und Programmwahl](#bank--und-programmwahl). FluidSynth läuft, solange das Terminal offen ist. Meldungen wie `ALSA lib pcm_dmix.c ... unable to open slave` beim Start sind harmlos, wichtig ist die Zeile `Using PulseAudio driver`.
+
 ## Projektdateien und Autosave
 
 ### Projektbrowser
