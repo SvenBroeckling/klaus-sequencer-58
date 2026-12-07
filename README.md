@@ -290,6 +290,10 @@ Der Live-Arpeggiator unterstützt:
 
 Ein laufendes Arpeggio kann in ein neues Kettenpattern gerendert und anschließend detailliert im Piano-Roll weiterbearbeitet werden. Damit ist der Arpeggiator nicht nur ein Effekt, sondern auch ein Kompositionswerkzeug.
 
+### Arp-Presets
+
+Ein Preset merkt sich Modus, Oktaven, Rate, Gate und Ratchets. Ob der Arp läuft und ob Latch aktiv ist, gehört zum Spielzustand und bleibt beim Laden eines Presets, wie es ist. Sechs Werks-Presets sind eingebaut, von **KOSMISCHE ACHTEL** bis **STERNENSTAUB**. Eigene Presets entstehen im Inspector mit Name und **SICHERN**; ein gleichnamiges eigenes Preset wird dabei überschrieben, Werks-Presets bleiben geschützt. Eigene Presets gelten projektübergreifend und stehen in jedem Projekt zur Verfügung. Passt die aktuelle Einstellung genau zu einem Preset, zeigt die Auswahl dessen Namen, sonst **EIGENE EINSTELLUNG**.
+
 ## Kosmischer Generator
 
 Der kreative Generator erzeugt für die aktuell gewählte Reihe ein neues Motiv. Er orientiert sich an musikalischen Prinzipien klassischer Berlin-School-Sequenzen – wiederkehrende Motive, schrittweise Bewegung, pulsierende Bässe, wandernde Längen und kontrollierte Abweichung – ohne bestehende Kompositionen zu kopieren.
@@ -485,7 +489,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | Polyphone Steps | ✅ | Notenauswahl innerhalb eines Steps | MPE-Prüfung |
 | Piano-Roll | geteilt/groß/Vollbild, Bereichsauswahl, Kopieren/Einfügen, Transponieren ✅ | Kopieren zwischen Reihen per Drag | Ausdruckswerkzeuge |
 | Probability/Ratchets/Bedingungen | A:B-Trigger ✅ | weitere Bedingungen (FILL, 1ST) | Modulation |
-| Live-Arpeggiator | zeitgenau im Sequencer-Thread ✅ | Presets (v0.11) | komplexere Arp-Transformationen |
+| Live-Arpeggiator | zeitgenau, Werks- und eigene Presets ✅ | Presets per MIDI Program Change abrufen | komplexere Arp-Transformationen |
 | Kreativer Generator | Reihe ✅ | ganze Szene | szenenübergreifende Dramaturgie |
 | Kettenpatterns | ✅ | Szenenverwaltung ausbauen | Song-/Kompositionsmodus |
 | Szenen | Duplizieren/Löschen/Timeline ✅ | komfortablere Abschnittsauswahl | szenenübergreifende Dramaturgie |
@@ -605,6 +609,8 @@ Standardpfad unter Windows:
 ```
 
 Falls `%LOCALAPPDATA%` nicht verfügbar ist, wird `%APPDATA%` und anschließend das temporäre Systemverzeichnis verwendet.
+
+Eigene Presets liegen projektübergreifend im selben Ordner in `presets.klaus58.json` und werden ebenfalls erst vollständig geschrieben, bevor sie die alte Datei ersetzen.
 
 ## Mitmachen
 

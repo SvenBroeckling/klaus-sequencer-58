@@ -11,6 +11,8 @@
 - Kopieren, Ausschneiden, Einfügen und Leeren ganzer Steps samt Noten, Probability, Ratchets und Bedingungen; per Knopf oder Strg+C/X/V und Entf
 - Transponieren der Auswahl um −12, −1, +1 und +12 Halbtöne in Melodiereihen; nichts wird aus dem MIDI-Bereich geschoben
 - Piano-Roll startet 80 px höher, damit trotz neuer Werkzeugzeile mindestens vier Notenzeilen sichtbar bleiben
+- Arp-Presets: sechs Werks-Presets und eigene Presets für Modus, Oktaven, Rate, Gate und Ratchets; Ein/Aus und Latch bleiben beim Laden unberührt
+- eigene Presets gelten projektübergreifend und liegen in `presets.klaus58.json` neben dem Autosave
 
 ## 0.10.0 – Klaus bekommt ein eigenes Uhrwerk
 
