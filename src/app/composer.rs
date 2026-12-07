@@ -65,6 +65,7 @@ impl KlausApp {
         let mut play_song = false;
         let mut stop_song = false;
         let mut export_midi = false;
+        let mut import_midi = false;
 
         egui::Window::new("K.L.A.U.S. COMPOSER")
             .open(&mut open)
@@ -109,6 +110,14 @@ impl KlausApp {
                                 ui.selectable_value(&mut self.export_layout, layout, layout.label());
                             }
                         });
+                    ui.separator();
+                    if ui
+                        .button("MIDI IMPORT")
+                        .on_hover_text("MIDI-Datei als neue Szene übernehmen")
+                        .clicked()
+                    {
+                        import_midi = true;
+                    }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
                             .button(if self.composer_fullscreen {
@@ -484,6 +493,9 @@ impl KlausApp {
         }
         if stop_song {
             self.stop_transport();
+        }
+        if import_midi {
+            self.open_midi_import();
         }
         if export_midi
             && let Some(path) = rfd::FileDialog::new()
