@@ -23,12 +23,27 @@ const MIDI_CONTINUE: u8 = 0xFB;
 const MIDI_STOP: u8 = 0xFC;
 
 /// Nebenwirkungen des Transports, die die Anwendung an den MIDI-Dienst weitergibt.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// `offset_seconds` nennt den Zeitpunkt relativ zum Beginn des Zeitfensters, das
+/// an [`Transport::advance_clock`] übergeben wurde. Ausgaben, die durch direkte
+/// Bedienung entstehen (Play, Stop, Szene …), tragen den Offset `0.0` und gelten
+/// damit als „sofort“.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TransportOutput {
     /// All Notes Off und All Sound Off auf allen Kanälen.
-    Panic,
+    Panic { offset_seconds: f64 },
     /// Einzelnes MIDI-Realtime-Byte (Clock, Start, Continue, Stop).
-    Realtime(u8),
+    Realtime { status: u8, offset_seconds: f64 },
+}
+
+impl TransportOutput {
+    pub fn offset_seconds(self) -> f64 {
+        match self {
+            Self::Panic { offset_seconds } | Self::Realtime { offset_seconds, .. } => {
+                offset_seconds
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -52,6 +67,8 @@ pub struct Transport {
     pub song_clip_index: usize,
     pub song_transpose: i8,
     outputs: Vec<TransportOutput>,
+    /// Zeitpunkt der gerade verarbeiteten Pulsposition innerhalb des Fensters.
+    output_offset: f64,
 }
 
 impl Default for Transport {
@@ -76,6 +93,7 @@ impl Default for Transport {
             song_clip_index: 0,
             song_transpose: 0,
             outputs: Vec::new(),
+            output_offset: 0.0,
         }
     }
 }
@@ -87,11 +105,20 @@ impl Transport {
     }
 
     fn panic(&mut self) {
-        self.outputs.push(TransportOutput::Panic);
+        self.outputs.push(TransportOutput::Panic {
+            offset_seconds: self.output_offset,
+        });
     }
 
     fn realtime(&mut self, status: u8) {
-        self.outputs.push(TransportOutput::Realtime(status));
+        self.realtime_at(status, self.output_offset);
+    }
+
+    fn realtime_at(&mut self, status: u8, offset_seconds: f64) {
+        self.outputs.push(TransportOutput::Realtime {
+            status,
+            offset_seconds,
+        });
     }
 
     pub fn record_performance_action(&mut self, project: &mut Project, action: PerformanceAction) {
@@ -496,6 +523,11 @@ impl Transport {
 
     /// Bewegt die Transportzeit weiter und liefert die Sekunden, um die die
     /// Step-Engine vorrücken soll.
+    ///
+    /// Jeder Puls wird einzeln verarbeitet. Szenen-, Clip- und Take-Ereignisse
+    /// erhalten dadurch den exakten Zeitpunkt ihres Pulses im Fenster, auch wenn
+    /// ein Fenster viele Pulse umfasst. Stoppt der Transport unterwegs (Songende,
+    /// Timeline-Ende, Take-Ende), endet die Verarbeitung an genau diesem Puls.
     pub fn advance_clock(&mut self, project: &mut Project, delta_seconds: f64) -> f64 {
         if !self.engine.playing {
             self.external_clock_pulses = 0;
@@ -504,27 +536,41 @@ impl Transport {
         match project.midi_clock_mode {
             MidiClockMode::Follower => {
                 let pulses = std::mem::take(&mut self.external_clock_pulses);
-                let previous = self.pulses;
-                self.pulses = self.pulses.wrapping_add(pulses);
-                self.process_pulse_window(project, previous);
+                for _ in 0..pulses {
+                    if !self.step_one_pulse(project) {
+                        break;
+                    }
+                }
                 f64::from(pulses as u32) * 60.0 / (f64::from(project.bpm) * PPQN)
             }
             MidiClockMode::Internal | MidiClockMode::Master => {
-                self.clock_accumulator +=
-                    delta_seconds.max(0.0) * f64::from(project.bpm) / 60.0 * PPQN;
+                let pulses_per_second = f64::from(project.bpm) / 60.0 * PPQN;
+                let carried = self.clock_accumulator;
+                self.clock_accumulator += delta_seconds.max(0.0) * pulses_per_second;
                 let pulses = self.clock_accumulator.floor() as u64;
                 self.clock_accumulator -= pulses as f64;
-                let previous = self.pulses;
-                self.pulses = self.pulses.wrapping_add(pulses);
-                if project.midi_clock_mode == MidiClockMode::Master {
-                    for _ in 0..pulses {
+                for k in 1..=pulses {
+                    // Puls k fällt genau dann, wenn der Akkumulator k erreicht.
+                    self.output_offset = ((k as f64 - carried) / pulses_per_second).max(0.0);
+                    if project.midi_clock_mode == MidiClockMode::Master {
                         self.realtime(MIDI_CLOCK);
                     }
+                    if !self.step_one_pulse(project) {
+                        break;
+                    }
                 }
-                self.process_pulse_window(project, previous);
+                self.output_offset = 0.0;
                 delta_seconds
             }
         }
+    }
+
+    /// Rückt einen Puls vor; liefert `false`, wenn der Transport dabei stoppt.
+    fn step_one_pulse(&mut self, project: &mut Project) -> bool {
+        let previous = self.pulses;
+        self.pulses = self.pulses.wrapping_add(1);
+        self.process_pulse_window(project, previous);
+        self.engine.playing
     }
 
     pub fn toggle_transport(&mut self, project: &mut Project) {
@@ -597,6 +643,23 @@ mod tests {
         transport.advance_clock(project, 0.0)
     }
 
+    /// Statusbytes aller Realtime-Ausgaben; Panic erscheint als `0`.
+    fn kinds(outputs: &[TransportOutput]) -> Vec<u8> {
+        outputs
+            .iter()
+            .map(|output| match output {
+                TransportOutput::Realtime { status, .. } => *status,
+                TransportOutput::Panic { .. } => 0,
+            })
+            .collect()
+    }
+
+    fn has_panic(outputs: &[TransportOutput]) -> bool {
+        outputs
+            .iter()
+            .any(|output| matches!(output, TransportOutput::Panic { .. }))
+    }
+
     fn event(pulse: u64, action: PerformanceAction) -> PerformanceEvent {
         PerformanceEvent { pulse, action }
     }
@@ -639,35 +702,71 @@ mod tests {
         let mut transport = Transport::default();
 
         transport.toggle_transport(&mut project);
-        assert_eq!(
-            transport.take_outputs(),
-            vec![TransportOutput::Realtime(MIDI_START)]
-        );
+        assert_eq!(kinds(&transport.take_outputs()), vec![MIDI_START]);
 
         transport.advance_clock(&mut project, 0.125);
-        assert_eq!(
-            transport.take_outputs(),
-            vec![TransportOutput::Realtime(MIDI_CLOCK); 6]
-        );
+        assert_eq!(kinds(&transport.take_outputs()), vec![MIDI_CLOCK; 6]);
 
         transport.toggle_transport(&mut project);
-        assert_eq!(
-            transport.take_outputs(),
-            vec![TransportOutput::Realtime(MIDI_STOP)]
-        );
+        assert_eq!(kinds(&transport.take_outputs()), vec![MIDI_STOP]);
         transport.toggle_transport(&mut project);
-        assert_eq!(
-            transport.take_outputs(),
-            vec![TransportOutput::Realtime(MIDI_CONTINUE)]
-        );
+        assert_eq!(kinds(&transport.take_outputs()), vec![MIDI_CONTINUE]);
 
         transport.stop_transport(&mut project);
-        assert_eq!(
-            transport.take_outputs(),
-            vec![TransportOutput::Realtime(MIDI_STOP), TransportOutput::Panic]
-        );
+        assert_eq!(kinds(&transport.take_outputs()), vec![MIDI_STOP, 0]);
         assert_eq!(transport.pulses, 0);
         assert!(!transport.engine.playing);
+    }
+
+    #[test]
+    fn master_clock_pulses_carry_their_exact_position_in_the_window() {
+        let mut project = project(MidiClockMode::Master);
+        let mut transport = Transport::default();
+        transport.toggle_transport(&mut project);
+        transport.take_outputs();
+
+        // 48 Pulse pro Sekunde; das zweite Fenster beginnt mit einem Rest von 0,5 Puls.
+        let windows = [0.0104_1666_6666_6667, 0.0625];
+        let mut window_start = 0.0;
+        let mut times = Vec::new();
+        for delta in windows {
+            transport.advance_clock(&mut project, delta);
+            for output in transport.take_outputs() {
+                times.push(window_start + output.offset_seconds());
+            }
+            window_start += delta;
+        }
+        assert_eq!(times.len(), 3);
+        for (index, time) in times.iter().enumerate() {
+            let expected = (index + 1) as f64 / 48.0;
+            assert!((time - expected).abs() < 1e-9, "Puls {index}: {time}");
+        }
+    }
+
+    #[test]
+    fn panic_at_a_song_clip_change_is_placed_on_the_clip_boundary() {
+        let mut project = project(MidiClockMode::Internal);
+        let scene_id = project.scenes[0].id;
+        for _ in 0..2 {
+            let clip = project.add_song_clip(SongClipSource::Scene { scene_id });
+            project.song_clips[clip].bars = 1;
+            project.song_clips[clip].repeats = 1;
+        }
+        let mut transport = Transport::default();
+        transport.start_song_playback(&mut project);
+        transport.take_outputs();
+
+        // Ein Takt bei 120 BPM dauert 2 s; das Fenster endet 0,25 s dahinter.
+        transport.advance_clock(&mut project, 1.75);
+        assert!(transport.take_outputs().is_empty());
+        transport.advance_clock(&mut project, 0.5);
+        let outputs = transport.take_outputs();
+        assert_eq!(transport.song_clip_index, 1);
+        let panic = outputs
+            .iter()
+            .find(|output| matches!(output, TransportOutput::Panic { .. }))
+            .expect("Clipwechsel sendet Panic");
+        assert!((panic.offset_seconds() - 0.25).abs() < 1e-9);
     }
 
     #[test]
@@ -754,7 +853,7 @@ mod tests {
         transport.start_performance_playback(&mut project);
         assert!(transport.performance_playback_active);
         assert!(transport.engine.playing);
-        assert!(transport.take_outputs().contains(&TransportOutput::Panic));
+        assert!(has_panic(&transport.take_outputs()));
 
         feed(&mut transport, &mut project, 47);
         assert!(transport.live_skips.is_empty());
@@ -798,7 +897,7 @@ mod tests {
         assert_eq!(transport.pulses, 0);
         assert!(transport.performance_playback_active);
         assert!(transport.live_skips.is_empty());
-        assert!(transport.take_outputs().contains(&TransportOutput::Panic));
+        assert!(has_panic(&transport.take_outputs()));
 
         feed(&mut transport, &mut project, 24);
         assert!(transport.live_skips.contains(&(0, 3)));
@@ -834,7 +933,7 @@ mod tests {
         assert_eq!(transport.song_clip_index, 1);
         assert_eq!(project.active_scene, Some(second));
         assert_eq!(transport.song_transpose, 5);
-        assert!(transport.take_outputs().contains(&TransportOutput::Panic));
+        assert!(has_panic(&transport.take_outputs()));
 
         feed(&mut transport, &mut project, 96);
         assert!(!transport.song_playback_active);

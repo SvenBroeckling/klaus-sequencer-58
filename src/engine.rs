@@ -22,12 +22,15 @@ struct ChainRuntime {
     random_state: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StepTrigger {
     pub chain: usize,
     pub lane: usize,
     pub step: usize,
     pub cycle: u64,
+    /// Sekunden nach Beginn des Zeitfensters, das an [`PreviewEngine::update`]
+    /// übergeben wurde, zu denen der Step beginnt.
+    pub offset_seconds: f64,
 }
 
 impl Default for PreviewEngine {
@@ -50,6 +53,11 @@ impl PreviewEngine {
         self.playing = true;
     }
 
+    /// `true` zwischen `start()` und dem ersten `update()` danach.
+    pub fn is_starting(&self) -> bool {
+        self.playing && self.emit_current_step
+    }
+
     pub fn pause(&mut self) {
         self.playing = false;
     }
@@ -70,6 +78,11 @@ impl PreviewEngine {
         self.emit_current_step = false;
     }
 
+    /// Bewegt alle Ketten um `delta_seconds` weiter.
+    ///
+    /// Das Zeitfenster beginnt beim vorherigen Aufruf und endet `delta_seconds`
+    /// später. Jeder Trigger nennt in `offset_seconds`, wann innerhalb dieses
+    /// Fensters sein Step beginnt; dadurch lassen sich Noten exakt vorausplanen.
     pub fn update(
         &mut self,
         project: &Project,
@@ -84,7 +97,7 @@ impl PreviewEngine {
         let mut triggers = Vec::new();
         if self.emit_current_step {
             for (chain_index, runtime) in self.runtimes.iter().enumerate() {
-                if let Some(trigger) = trigger_at(project, chain_index, runtime) {
+                if let Some(trigger) = trigger_at(project, chain_index, runtime, 0.0) {
                     triggers.push(trigger);
                 }
             }
@@ -95,7 +108,8 @@ impl PreviewEngine {
             let Some(runtime) = self.runtimes.get_mut(chain_index) else {
                 continue;
             };
-            runtime.elapsed_seconds += delta_seconds.max(0.0);
+            let delta_seconds = delta_seconds.max(0.0);
+            runtime.elapsed_seconds += delta_seconds;
             loop {
                 let duration = swung_step_seconds(
                     project.bpm,
@@ -108,7 +122,12 @@ impl PreviewEngine {
                 }
                 runtime.elapsed_seconds -= duration;
                 if advance_runtime(runtime, project, chain, live_skips).is_some()
-                    && let Some(trigger) = trigger_at(project, chain_index, runtime)
+                    && let Some(trigger) = trigger_at(
+                        project,
+                        chain_index,
+                        runtime,
+                        (delta_seconds - runtime.elapsed_seconds).max(0.0),
+                    )
                 {
                     triggers.push(trigger);
                 }
@@ -300,6 +319,7 @@ fn trigger_at(
     project: &Project,
     chain_index: usize,
     runtime: &ChainRuntime,
+    offset_seconds: f64,
 ) -> Option<StepTrigger> {
     let chain = project.chains.get(chain_index)?;
     let (lane, step) = flat_to_lane_step(chain, runtime.flat_position)?;
@@ -308,6 +328,7 @@ fn trigger_at(
         lane,
         step,
         cycle: runtime.advances / (chain.lane_ids.len() * STEPS_PER_LANE).max(1) as u64,
+        offset_seconds,
     })
 }
 
@@ -385,6 +406,41 @@ mod tests {
                 .iter()
                 .any(|trigger| trigger.chain == 0 && trigger.lane == 1 && trigger.step == 15)
         );
+    }
+
+    #[test]
+    fn step_offsets_do_not_depend_on_how_time_is_sliced() {
+        let mut project = Project::demo();
+        project.bpm = 120.0;
+        project.chains[0].division = StepDivision::Sixteenth;
+        project.chains[0].swing = 0.5;
+        project.chains[0].direction = Direction::Forward;
+        project.lanes[0].steps = vec![crate::model::Step::active_with_pitch(60); 16];
+        let step = division_seconds(project.bpm, StepDivision::Sixteenth);
+
+        let mut engine = PreviewEngine::default();
+        engine.toggle();
+        let mut window_start = 0.0;
+        let mut starts = Vec::new();
+        // Absichtlich krumme, wechselnde Fenstergrößen wie bei einem unruhigen Takt.
+        let slices = [0.001, 0.0137, 0.002, 0.031, 0.0005, 0.017];
+        for index in 0..1000 {
+            let delta = slices[index % slices.len()];
+            for trigger in engine.update(&project, &BTreeSet::new(), delta) {
+                if trigger.chain == 0 {
+                    starts.push(window_start + trigger.offset_seconds);
+                }
+            }
+            window_start += delta;
+        }
+        assert!(starts.len() > 80);
+        for (index, start) in starts.iter().enumerate() {
+            let expected = step * index as f64;
+            assert!(
+                (start - expected).abs() < 1e-9,
+                "Step {index}: {start} statt {expected}"
+            );
+        }
     }
 
     #[test]

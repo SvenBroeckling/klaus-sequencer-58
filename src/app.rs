@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, Stroke, TextureHandle};
 
-use crate::engine::{StepTrigger, division_seconds, next_timed_index, probability_hits};
+use crate::engine::{division_seconds, next_timed_index};
 use crate::generator::{GenerationMode, generate_lane};
 use crate::midi::{
     MidiEvent, MidiInputEvent, MidiInputMessage, MidiInputService, MidiService, MidiStatus,
@@ -18,6 +19,7 @@ use crate::model::{
     StepState,
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
+use crate::sequencer::{SequencerCore, SequencerThread, SharedCore, lock};
 use crate::theme;
 use crate::transport::{Transport, TransportOutput};
 
@@ -60,6 +62,9 @@ enum GeneratorAction {
 pub struct KlausApp {
     pub project: Project,
     transport: Transport,
+    /// Gemeinsamer Zustand mit dem Sequencer-Thread; wird beim ersten Frame angelegt.
+    sequencer_core: Option<SharedCore>,
+    sequencer_thread: Option<SequencerThread>,
     mode: WorkMode,
     selected_lane: usize,
     selected_step: usize,
@@ -260,6 +265,8 @@ impl KlausApp {
         Self {
             project,
             transport: Transport::default(),
+            sequencer_core: None,
+            sequencer_thread: None,
             mode: WorkMode::Edit,
             selected_lane,
             selected_step: 0,
@@ -2300,8 +2307,8 @@ impl KlausApp {
     fn flush_transport(&mut self) {
         for output in self.transport.take_outputs() {
             match output {
-                TransportOutput::Panic => self.midi.panic(),
-                TransportOutput::Realtime(status) => {
+                TransportOutput::Panic { .. } => self.midi.panic(),
+                TransportOutput::Realtime { status, .. } => {
                     self.midi.schedule_realtime(Instant::now(), status);
                 }
             }
@@ -2346,14 +2353,6 @@ impl KlausApp {
     fn request_scene(&mut self, scene_index: usize) {
         self.transport.request_scene(&mut self.project, scene_index);
         self.flush_transport();
-    }
-
-    fn advance_transport_clock(&mut self, delta_seconds: f64) -> f64 {
-        let delta = self
-            .transport
-            .advance_clock(&mut self.project, delta_seconds);
-        self.flush_transport();
-        delta
     }
 
     fn toggle_transport(&mut self) {
@@ -2769,71 +2768,6 @@ impl KlausApp {
             .collect();
         for chain_index in chain_indices {
             self.send_chain_sound(chain_index);
-        }
-    }
-
-    fn schedule_midi(&self, triggers: &[StepTrigger]) {
-        let any_solo = self.project.lanes.iter().any(|lane| lane.solo);
-        let base_time = Instant::now();
-
-        for trigger in triggers {
-            let Some(lane) = self.project.lanes.get(trigger.lane) else {
-                continue;
-            };
-            if lane.muted || (any_solo && !lane.solo) {
-                continue;
-            }
-            if self
-                .transport
-                .live_skips
-                .contains(&(trigger.lane, trigger.step))
-            {
-                continue;
-            }
-            let Some(step) = lane.steps.get(trigger.step) else {
-                continue;
-            };
-            if step.state != StepState::Active || step.notes.is_empty() {
-                continue;
-            }
-            if !probability_hits(
-                58,
-                trigger.lane,
-                trigger.step,
-                trigger.cycle,
-                step.probability,
-            ) {
-                continue;
-            }
-
-            let Some(chain) = self.project.chains.get(trigger.chain) else {
-                continue;
-            };
-            let channel = chain.route.channel.clamp(1, 16);
-            let step_seconds = division_seconds(self.project.bpm, chain.division);
-            let ratchets = step.ratchets.clamp(1, 8);
-            let slice_seconds = step_seconds / f64::from(ratchets);
-            for ratchet in 0..ratchets {
-                let offset = slice_seconds * f64::from(ratchet);
-                let note_time = base_time + Duration::from_secs_f64(offset);
-                for note in &step.notes {
-                    let pitch =
-                        if self.transport.song_playback_active && lane.kind == LaneKind::Melody {
-                            (i16::from(note.pitch) + i16::from(self.transport.song_transpose))
-                                .clamp(0, 127) as u8
-                        } else {
-                            note.pitch
-                        };
-                    let gate_seconds = (slice_seconds * f64::from(note.gate.clamp(0.05, 1.0)))
-                        .clamp(0.001, slice_seconds * 0.98);
-                    self.midi
-                        .schedule(note_time, note_on(channel, pitch, note.velocity));
-                    self.midi.schedule(
-                        note_time + Duration::from_secs_f64(gate_seconds),
-                        note_off(channel, pitch),
-                    );
-                }
-            }
         }
     }
 
@@ -3277,7 +3211,9 @@ impl KlausApp {
                                 self.arp_status = format!("PATTERN-FEHLER · {error}");
                             } else {
                                 self.project.active_scene = None;
-                                self.midi.panic();
+                                // Weich: klingende Noten beenden, ohne die bereits
+                                // vorausgeplanten Steps der anderen Ketten zu verwerfen.
+                                self.midi.sender().schedule_panic(Instant::now());
                                 if let Some((chain_id, pattern_id)) = performance_ids {
                                     self.record_performance_action(
                                         PerformanceAction::PatternChange {
@@ -3779,6 +3715,51 @@ impl KlausApp {
 
 impl eframe::App for KlausApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Projekt und Transport für die Dauer dieses Frames vom Sequencer-Thread
+        // ausleihen. Der Thread wartet so lange; dank Vorausplanung ist das nicht
+        // hörbar, solange ein Frame kürzer ist als die Vorausplanung.
+        let core = self.ensure_sequencer();
+        let mut shared = lock(&core);
+        std::mem::swap(&mut self.project, &mut shared.project);
+        std::mem::swap(&mut self.transport, &mut shared.transport);
+        let follower_seconds = std::mem::take(&mut shared.follower_seconds);
+        self.frame(ctx, follower_seconds);
+        std::mem::swap(&mut self.project, &mut shared.project);
+        std::mem::swap(&mut self.transport, &mut shared.transport);
+    }
+}
+
+impl KlausApp {
+    /// Startet beim ersten Frame den Sequencer-Thread und übergibt ihm Projekt
+    /// und Transport. Tests, die nur einzelne Panels zeichnen, starten keinen Thread.
+    fn ensure_sequencer(&mut self) -> SharedCore {
+        if let Some(core) = &self.sequencer_core {
+            return Arc::clone(core);
+        }
+        let project = std::mem::take(&mut self.project);
+        let transport = std::mem::take(&mut self.transport);
+        let core = Arc::new(Mutex::new(SequencerCore::new(project, transport)));
+        self.sequencer_thread = Some(SequencerThread::spawn(
+            Arc::clone(&core),
+            self.midi.sender(),
+        ));
+        self.sequencer_core = Some(Arc::clone(&core));
+        core
+    }
+
+    /// Holt Projekt und Transport endgültig vom Sequencer-Thread zurück.
+    fn shutdown_sequencer(&mut self) {
+        if let Some(mut thread) = self.sequencer_thread.take() {
+            thread.stop();
+        }
+        if let Some(core) = self.sequencer_core.take() {
+            let mut shared = lock(&core);
+            std::mem::swap(&mut self.project, &mut shared.project);
+            std::mem::swap(&mut self.transport, &mut shared.transport);
+        }
+    }
+
+    fn frame(&mut self, ctx: &egui::Context, follower_seconds: f64) {
         self.poll_midi_events();
         let save_as = ctx.input(|input| {
             input.modifiers.command && input.modifiers.shift && input.key_pressed(egui::Key::S)
@@ -3814,7 +3795,6 @@ impl eframe::App for KlausApp {
         let now = Instant::now();
         let delta = now.duration_since(self.last_frame).as_secs_f64().min(0.1);
         self.last_frame = now;
-        let transport_delta = self.advance_transport_clock(delta);
         if self.project.midi_clock_mode == MidiClockMode::Follower
             && self
                 .last_external_clock
@@ -3823,7 +3803,7 @@ impl eframe::App for KlausApp {
             self.clock_status = "WARTE AUF MIDI CLOCK".to_owned();
         }
         let arp_delta = if self.project.midi_clock_mode == MidiClockMode::Follower {
-            transport_delta
+            follower_seconds
         } else {
             delta
         };
@@ -3833,15 +3813,8 @@ impl eframe::App for KlausApp {
         if self.arp_running {
             ctx.request_repaint_after(Duration::from_millis(2));
         }
-        let triggers = self.transport.engine.update(
-            &self.project,
-            &self.transport.live_skips,
-            transport_delta,
-        );
-        if !triggers.is_empty() {
-            self.schedule_midi(&triggers);
-            ctx.request_repaint();
-        }
+        // Noten und Clock plant der Sequencer-Thread; hier nur die Anzeige
+        // der Lauflichter aktuell halten.
         if self.transport.engine.playing {
             ctx.request_repaint();
         }
@@ -3864,6 +3837,7 @@ impl eframe::App for KlausApp {
 
 impl Drop for KlausApp {
     fn drop(&mut self) {
+        self.shutdown_sequencer();
         self.project.sync_all_active_patterns();
         self.project.sync_active_performance_take();
         let _ = save_project_atomic(&self.project, &self.autosave_path);
@@ -4427,6 +4401,34 @@ mod tests {
             .update_scene_timeline_playback(&mut app.project, 192);
         assert!(!app.transport.scene_timeline_playback_active);
         assert!(!app.transport.engine.playing);
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn sequencer_handoff_keeps_project_and_transport_intact() {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx);
+        let mut app = super::KlausApp::new(&cc);
+        let autosave = std::env::temp_dir().join(format!(
+            "klaus-sequencer-handoff-test-{}.json",
+            std::process::id()
+        ));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+        app.project.bpm = 97.0;
+        app.transport.scene_status = "HANDOFF".to_owned();
+
+        let core = app.ensure_sequencer();
+        assert_eq!(super::lock(&core).project.bpm, 97.0);
+        assert_eq!(super::lock(&core).transport.scene_status, "HANDOFF");
+        assert!(app.sequencer_thread.is_some());
+
+        app.shutdown_sequencer();
+        assert_eq!(app.project.bpm, 97.0);
+        assert_eq!(app.transport.scene_status, "HANDOFF");
+        assert!(app.sequencer_thread.is_none());
 
         drop(app);
         let _ = std::fs::remove_file(autosave);

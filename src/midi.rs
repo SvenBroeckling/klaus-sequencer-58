@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
-use std::sync::mpsc::{self, Receiver, SyncSender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -8,7 +8,12 @@ use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnec
 
 const COMMAND_QUEUE_SIZE: usize = 4096;
 const IDLE_POLL: Duration = Duration::from_millis(100);
-const MAX_SCHEDULER_SLEEP: Duration = Duration::from_millis(5);
+/// Längste Schlafphase, solange Nachrichten anstehen.
+///
+/// `std::thread::sleep` nutzt unter Windows hochauflösende Timer und hält
+/// diese Dauer auf etwa eine Millisekunde genau ein. `recv_timeout` dagegen
+/// hängt am System-Timer, der standardmäßig nur alle 15,6 ms tickt.
+const PRECISE_SLEEP: Duration = Duration::from_millis(1);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MidiStatus {
@@ -90,6 +95,43 @@ impl PartialOrd for ScheduledMessage {
     }
 }
 
+/// Klonbarer Zugang zum MIDI-Scheduler, etwa für den Sequencer-Thread.
+#[derive(Clone)]
+pub struct MidiSender {
+    command_tx: SyncSender<MidiCommand>,
+}
+
+impl MidiSender {
+    pub fn schedule(&self, at: Instant, data: [u8; 3]) {
+        self.schedule_short(at, data, 3);
+    }
+
+    pub fn schedule_short(&self, at: Instant, data: [u8; 3], len: u8) {
+        let _ = self
+            .command_tx
+            .try_send(MidiCommand::Schedule { at, data, len });
+    }
+
+    pub fn schedule_realtime(&self, at: Instant, status: u8) {
+        self.schedule_short(at, [status, 0, 0], 1);
+    }
+
+    /// Plant All Notes Off und All Sound Off auf allen Kanälen für `at`.
+    ///
+    /// Anders als [`MidiService::panic`] verwirft das keine bereits geplanten
+    /// Nachrichten, sondern setzt die Panic-Nachrichten an ihren Zeitpunkt.
+    pub fn schedule_panic(&self, at: Instant) {
+        for message in panic_messages() {
+            self.schedule(at, message);
+        }
+    }
+
+    /// Verwirft alle geplanten Nachrichten und sendet sofort Panic.
+    pub fn panic(&self) {
+        let _ = self.command_tx.try_send(MidiCommand::Panic);
+    }
+}
+
 pub struct MidiService {
     command_tx: SyncSender<MidiCommand>,
     event_rx: Receiver<MidiEvent>,
@@ -117,6 +159,12 @@ impl MidiService {
         };
         service.refresh_ports();
         service
+    }
+
+    pub fn sender(&self) -> MidiSender {
+        MidiSender {
+            command_tx: self.command_tx.clone(),
+        }
     }
 
     pub fn refresh_ports(&self) {
@@ -303,17 +351,26 @@ fn worker_loop(command_rx: Receiver<MidiCommand>, event_tx: mpsc::Sender<MidiEve
 
     loop {
         send_due(&mut connection, &mut pending, &event_tx);
-        let timeout = pending
-            .peek()
-            .map(|message| {
-                message
-                    .at
-                    .saturating_duration_since(Instant::now())
-                    .min(MAX_SCHEDULER_SLEEP)
-            })
-            .unwrap_or(IDLE_POLL);
+        let command = match pending.peek().map(|message| message.at) {
+            // Nichts geplant: blockierend warten, das kostet keine Rechenzeit.
+            None => command_rx.recv_timeout(IDLE_POLL),
+            // Nachrichten stehen an: Befehle nur abholen, sonst präzise schlafen.
+            Some(due) => match command_rx.try_recv() {
+                Ok(command) => Ok(command),
+                Err(TryRecvError::Empty) => {
+                    let wait = due
+                        .saturating_duration_since(Instant::now())
+                        .min(PRECISE_SLEEP);
+                    if !wait.is_zero() {
+                        thread::sleep(wait);
+                    }
+                    Err(RecvTimeoutError::Timeout)
+                }
+                Err(TryRecvError::Disconnected) => Err(RecvTimeoutError::Disconnected),
+            },
+        };
 
-        match command_rx.recv_timeout(timeout) {
+        match command {
             Ok(MidiCommand::RefreshPorts) => {
                 let ports = output_port_names().unwrap_or_else(|error| {
                     let _ = event_tx.send(MidiEvent::Status(MidiStatus::Error(error.clone())));
@@ -357,12 +414,12 @@ fn worker_loop(command_rx: Receiver<MidiCommand>, event_tx: mpsc::Sender<MidiEve
                 pending.clear();
                 panic_connection(&mut connection);
             }
-            Ok(MidiCommand::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => {
+            Ok(MidiCommand::Shutdown) | Err(RecvTimeoutError::Disconnected) => {
                 pending.clear();
                 panic_connection(&mut connection);
                 break;
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Timeout) => {}
         }
     }
 }
