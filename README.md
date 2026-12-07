@@ -8,7 +8,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 > „Warum nur einen? Alle brauchen zwei 303s.“  
 > — Klaus, vermutlich während einer völlig sachlichen Budgetbesprechung
 
-[![Version](https://img.shields.io/badge/version-0.9.5-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
+[![Version](https://img.shields.io/badge/version-0.9.6-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
 [![Rust](https://img.shields.io/badge/Rust-1.89%2B-cyan)](https://www.rust-lang.org/)
 [![Plattform](https://img.shields.io/badge/platform-Windows-57d2d2)](#systemanforderungen)
 [![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--or--later-9d69e3)](#lizenz)
@@ -18,7 +18,7 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 
 - [Was ist K.L.A.U.S.?](#was-ist-klaus)
 - [Projektstatus](#projektstatus)
-- [Neu in v0.9.5](#neu-in-v095)
+- [Neu in v0.9.6](#neu-in-v096)
 - [Download und Start](#download-und-start)
 - [Das Instrument](#das-instrument)
 - [Bedienkonzept](#bedienkonzept)
@@ -58,11 +58,20 @@ Das Resultat soll sowohl ein **Live-Instrument** als auch ein **Kompositionssequ
 
 ## Projektstatus
 
-K.L.A.U.S. ist ein funktionierender **v0.9.5-Prototyp**. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, Ratchets, Live-Skips, Arpeggiator, MIDI-Clock, kreativer Reihengenerator, Performance Capture und der Composer sind real implementiert. Das ist keine statische Designstudie.
+K.L.A.U.S. ist ein funktionierender **v0.9.6-Prototyp**. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, Ratchets, Live-Skips, Arpeggiator, MIDI-Clock, kreativer Reihengenerator, Performance Capture und der Composer sind real implementiert. Das ist keine statische Designstudie.
 
 Gleichzeitig gilt: Der Prototyp ist noch kein sicherheitskritisches Bühnenbetriebssystem für eine Marsmission. Vor einem Konzert sollte mensch das Setup mit dem eigenen MIDI-Interface und den verwendeten Instrumenten testen.
 
-## Neu in v0.9.5
+## Neu in v0.9.6
+
+`v0.9.6` ist ein Aufräum-Release. Am Instrument ändert sich nichts, an der Ehrlichkeit der Dokumentation einiges:
+
+- **Versionsfahrplan bis 1.0:** Die [Roadmap](#roadmap) nennt jetzt konkrete Versionen und eine klare Reihenfolge. Als Nächstes bekommt Klaus in v0.10 ein eigenes Uhrwerk.
+- **Bedingte Trigger richtig eingeordnet:** Sie stehen nicht schon im Datenmodell bereit, wie hier früher behauptet wurde, sondern kommen vollständig mit v0.11.
+- **Bekannte Grenze offen benannt:** Das Sequencer-Timing hängt noch an der Bildwiederholung der Oberfläche (siehe [Bewusst noch nicht fertig](#bewusst-noch-nicht-fertig)).
+- Changelog um den fehlenden Eintrag für v0.9.4 ergänzt, Modulübersicht um `src/midi_export.rs` erweitert und Downloadhinweise an die tatsächlichen Build-Artefakte angepasst.
+
+### Seit v0.9.5 ebenfalls an Bord
 
 `v0.9.5` macht den MIDI-Export verlässlich genug, dass Klaus seine Fahrkarte selbst kontrolliert:
 
@@ -133,13 +142,14 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 - parallele Automationsspuren und Abschnittsmarker im Composer
 - Import vorhandener MIDI-Dateien
 - VST3-, CLAP- und LV2-Adapter
-- bedingte Trigger; im Datenmodell vorgesehen, noch nicht in der Oberfläche
+- bedingte Trigger wie 1:2, 3:4 oder Fill; weder im Datenmodell noch in der Oberfläche, geplant für v0.11
+- **Timing unabhängig von der Oberfläche:** Transport, Noten und MIDI-Clock werden derzeit im Takt der Bildwiederholung berechnet. Noten können dadurch um bis zu einen Frame (bei 60 Hz rund 16 ms) verspätet erscheinen, Clock-Pulse im Master-Modus kommen gebündelt, und lange Hänger der Oberfläche kosten Transportzeit. Ein eigener Timing-Thread mit Vorausplanung folgt in v0.10. Für die Bühne heißt das bis dahin: vorher mit dem eigenen Setup testen und das Fenster nicht minimieren.
 
 ## Download und Start
 
 Die aktuelle Windows-Version befindet sich unter [Releases](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases).
 
-1. `KLAUS-Sequencer-58-v0.9.5.exe` herunterladen.
+1. Die EXE aus dem neuesten Release herunterladen. Automatische CI-Builds heißen `KLAUS-Sequencer-58-Windows-x64.exe`.
 2. Anwendung starten.
 3. MIDI-Ausgang und optional MIDI-Eingang auswählen.
 4. Gerät verbinden.
@@ -426,15 +436,31 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 
 ## Roadmap
 
-| Bereich | v0.8 | Nächste Schritte | Später |
+### Versionsfahrplan
+
+| Version | Arbeitstitel | Inhalt |
+|---|---|---|
+| **v0.9.6** | Klaus räumt die Fahrpläne auf | Dokumentation, Changelog und Roadmap auf den tatsächlichen Stand bringen |
+| **v0.10** | Klaus bekommt ein eigenes Uhrwerk | Transport, Songwiedergabe, Szenen-Timeline und Take-Playback aus `app.rs` in ein eigenständiges, testbares Modul lösen; eigener Sequencer-Thread mit Lookahead-Scheduler, der Noten und Clock-Pulse zu ihren exakten Zeitpunkten plant; Oberfläche sendet nur noch Befehle und liest einen Zustands-Snapshot; Headless-Timingtests und Praxistest mit virtuellem MIDI-Port und echter Hardware |
+| **v0.11** | Klaus würfelt mit Bedingungen | Bedingte Trigger in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
+| **v0.12** | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
+| **v0.13** | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
+| **v1.0** | Klaus geht auf Tour | Installer und Codesignierung; Projektbrowser; Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
+| danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
+
+Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verlässliches Timing, danach neue Funktionen.
+
+### Stand nach Bereichen
+
+| Bereich | Stand v0.9.6 | Nächste Schritte | Später |
 |---|---:|---|---|
 | Standalone Windows | ✅ | Installer/Signierung | weitere Desktop-Plattformen |
 | MIDI In/Out | ✅ | stabilere Geräteprofile | erweiterte Routing-Matrix |
 | Bank/Program Change | ✅ | benannte Geräteprofile | gerätespezifische Patch-Bibliotheken |
-| MIDI-Clock | ✅ | Clock-Offset und Diagnose | Ableton Link prüfen |
+| MIDI-Clock | ✅ | eigener Timing-Thread (v0.10), Clock-Offset und Diagnose | Ableton Link prüfen |
 | Polyphone Steps | ✅ | komfortablere Auswahl | MPE-Prüfung |
 | Piano-Roll | geteilt/groß/Vollbild ✅ | komfortablere Auswahl | Ausdruckswerkzeuge |
-| Probability/Ratchets | ✅ | Modulation | bedingte Trigger |
+| Probability/Ratchets | ✅ | bedingte Trigger (v0.11) | Modulation |
 | Live-Arpeggiator | ✅ | Presets | komplexere Arp-Transformationen |
 | Kreativer Generator | Reihe ✅ | ganze Szene | szenenübergreifende Dramaturgie |
 | Kettenpatterns | ✅ | Szenenverwaltung ausbauen | Song-/Kompositionsmodus |
@@ -444,7 +470,7 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 | Composer/Songmodus | Take- und Szenenclips ✅ | Abschnittsmarker/Zoom | parallele Automationsspuren |
 | MIDI-Export | Type 1 ✅ | Exportvarianten | Import |
 | Projektdateien/Undo | ✅ | Projektbrowser | Versionierung |
-| Plug-ins | vorbereitet | VST3 | CLAP und LV2 |
+| Plug-ins | Engine ohne UI-Abhängigkeit | Timing-Thread als Voraussetzung (v0.10) | CLAP, danach VST3 und LV2 |
 | Touch | grundlegend | Gesten und Skalierung | optimierte Tablet-Layouts |
 
 Die Roadmap ist eine Richtung, kein Dogma. Musikalisch sinnvolle Rückmeldungen dürfen sie verändern. Software ist schließlich ein sozialer Prozess – nur mit mehr Semikolons.
@@ -481,6 +507,7 @@ K.L.A.U.S. trennt musikalische Daten, Timing, MIDI, Persistenz und Oberfläche:
 | `src/model.rs` | serialisierbare musikalische Daten, Ketten und Patterns |
 | `src/engine.rs` | Transport, Richtungen, Skip-Logik, Swing und Probability |
 | `src/midi.rs` | Ein-/Ausgänge, Scheduler, Note-On/Off und Panic |
+| `src/midi_export.rs` | Standard-MIDI-File-Export (Type 1, 480 PPQ) mit eingebautem Validator |
 | `src/generator.rs` | deterministische, tonale und rollenbasierte Motiverzeugung |
 | `src/persistence.rs` | atomisches Autosave und Wiederherstellung |
 | `src/app.rs` | Zustandsführung und egui-Oberfläche |
@@ -534,7 +561,7 @@ Die Tests decken unter anderem Kettenvalidierung, Skip-Zyklen, Laufrichtungen, r
 
 ## Projektdateien und Autosave
 
-Der Projektzustand ist versioniert und wird als JSON serialisiert. `v0.9.4` schreibt Projektformat 8; neu darin ist die persistente Szenen-Timeline. Ältere Projektdateien werden beim Öffnen automatisch auf den aktuellen Stand ergänzt. Autosaves werden atomisch geschrieben: Eine temporäre Datei wird erst nach erfolgreichem Schreiben aktiviert; vorhandene Daten erhalten währenddessen eine Sicherung.
+Der Projektzustand ist versioniert und wird als JSON serialisiert. Seit `v0.9.4` schreibt K.L.A.U.S. Projektformat 8; neu darin ist die persistente Szenen-Timeline. Ältere Projektdateien werden beim Öffnen automatisch auf den aktuellen Stand ergänzt. Autosaves werden atomisch geschrieben: Eine temporäre Datei wird erst nach erfolgreichem Schreiben aktiviert; vorhandene Daten erhalten währenddessen eine Sicherung.
 
 Standardpfad unter Windows:
 
