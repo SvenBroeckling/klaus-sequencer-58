@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.6 – Klaus räumt die Fahrpläne auf
+
+- Versionsfahrplan von v0.10 bis 1.0 und darüber hinaus in die Roadmap aufgenommen
+- Roadmap-Tabelle auf den Stand v0.9.6 gebracht; bedingte Trigger, Timing-Thread und Plug-in-Voraussetzungen neu eingeordnet
+- README-Hinweis korrigiert: bedingte Trigger sind noch nicht im Datenmodell enthalten, sondern für v0.11 geplant
+- bekannte Grenze dokumentiert: Transport, Noten und MIDI-Clock laufen noch im Takt der Oberfläche; ein eigener Timing-Thread folgt in v0.10
+- fehlenden Changelog-Eintrag für v0.9.4 ergänzt
+- Modulübersicht um `src/midi_export.rs` erweitert
+- Downloadhinweis an die Namen der CI-Build-Artefakte angepasst
+- keine Änderungen am Programmverhalten oder am Projektformat
+
 ## 0.9.5 – Klaus prüft die Weichen
 
 - Take-Ereignisse werden im Song und MIDI-Export an ihren tatsächlichen Pulspositionen ausgeführt
@@ -11,6 +22,16 @@
 - Note-Offs werden an Clipgrenzen begrenzt; kein Export darf Noten in den nächsten Clip hängen lassen
 - interner SMF-Validator prüft Header, Type 1, 480 PPQ, Spurzahl, Chunklängen und Trackenden vor dem Speichern
 - deterministische Exporte und Take-Loop-Semantik werden automatisiert getestet
+
+## 0.9.4 – Klaus ordnet die Szenen
+
+- großer Piano-Roll-Arbeitsbereich: **GROSS ÖFFNEN** löst den Editor aus der geteilten Hauptansicht, frei skalierbar und innerhalb der App maximierbar
+- direkter Wechsel zwischen allen acht Reihen im großen Arbeitsbereich; **FENSTER** stellt die vorherige Größe wieder her
+- Szenen lassen sich in der Szenenleiste duplizieren und löschen
+- Löschschutz für die letzte Szene sowie für Szenen, die von Performance-Takes, Composer-Clips oder der Szenen-Timeline verwendet werden
+- persistente Szenen-Timeline mit Abschnitten von 1 bis 256 Takten, Verschieben, Duplizieren und Löschen
+- **TIMELINE ABSPIELEN** wechselt Szenen automatisch an exakten Taktgrenzen
+- Projektformat 8 speichert den Szenenfahrplan; ältere Projekte werden beim Laden ergänzt
 
 ## 0.9.3 – Klaus schafft Platz für mehr Töne
 
