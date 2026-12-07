@@ -267,6 +267,21 @@ Für unmittelbare Eingriffe:
 
 Live-Skips können automatisch gelöscht oder auf Wunsch erhalten werden. So lässt sich eine Sequenz für einen Moment aus ihrer Umlaufbahn schubsen und anschließend entweder heimkehren oder eine neue Staatsbürgerschaft im 13/16-Takt beantragen.
 
+### Touch-Gesten
+
+Alles bleibt per Maus bedienbar; mit dem Finger kommen ein paar Abkürzungen dazu:
+
+| Geste | Wo | Wirkung |
+|---|---|---|
+| **Wischen** über eine Matrixzeile | Matrix | Alle berührten Steps bekommen denselben Zustand: Beginnt der Strich auf einem leeren Step, werden sie aktiv, sonst still. Im Perform-Modus setzt oder löst das Live-Skips. Ein Tipp ohne Wischen schaltet wie bisher einen Step. |
+| **Lang drücken** | Matrix-Step | wie Rechtsklick: Step wird zum Skip |
+| **Lang drücken** | Stepnummer im Piano-Roll | erweitert die Auswahl bis hierher, ohne Umschalttaste oder BEREICH |
+| **Zwei Finger spreizen** | Composer, Take-Zeitleiste | Zoom; ebenso Touchpad-Spreizen und Strg + Mausrad |
+| **Zwei Finger spreizen** | Piano-Roll | vergrößert die Notenzeilen bis aufs Doppelte; kleiner als die Touch-Mindestgröße werden sie nie |
+| **Doppeltipp** | Lineal, Marker- oder Clipzeile im Composer, Take-Zeitleiste | Zoom einpassen |
+
+Langes Drücken löst nach etwa 0,8 Sekunden aus und zählt danach nicht zusätzlich als Tipp. Während eines Malstrichs scrollt die Matrix nicht mit; ein senkrechtes Wischen, das auf einem Step beginnt, scrollt dagegen wie gewohnt.
+
 ### Kleine Bildschirme und Skalierung
 
 K.L.A.U.S. passt sich an die logische Fenstergröße an, also an das, was nach der Windows-Skalierung übrig bleibt. Ein 12-Zoll-Convertible mit 1920 × 1280 Pixeln hat bei 150 % nur noch 1280 × 853 Punkte, bei 200 % sogar nur 960 × 640.
@@ -582,7 +597,7 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 | **v0.12** ✅ | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
 | **v0.13** ✅ | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
 | **v1.0** ✅ | Klaus geht auf Tour | Installer; Projektbrowser |
-| **v1.1** | Klaus bekommt Fingerspitzengefühl | Kompaktes Layout und UI-Größe, getestet bei 125, 150 und 200 % ✅; Touch-Gesten: langes Drücken, Steps malen, Pinch-Zoom, Doppeltipp |
+| **v1.1** ✅ | Klaus bekommt Fingerspitzengefühl | Kompaktes Layout und UI-Größe, getestet bei 125, 150 und 200 %; Touch-Gesten: langes Drücken, Steps malen, Pinch-Zoom, Doppeltipp |
 | danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
 
 Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verlässliches Timing, danach neue Funktionen.
@@ -609,7 +624,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | MIDI-Export/-Import | Type 1 je Kette oder Reihe, Type 0, Import als Szene ✅ | Import langer Dateien über mehrere Szenen | Export einzelner Abschnitte |
 | Projektdateien/Undo | Projektbrowser, Dateizuordnung `.klaus58`, Beispielprojekte ✅ | Vorschaubild auf den Projektkarten | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
-| Touch | kompaktes Layout, UI-Größe ✅ | Gesten (v1.1) | optimierte Tablet-Layouts |
+| Touch | kompaktes Layout, UI-Größe, Gesten ✅ | Praxistest auf echten Touchgeräten | optimierte Tablet-Layouts |
 
 Die Roadmap ist eine Richtung, kein Dogma. Musikalisch sinnvolle Rückmeldungen dürfen sie verändern. Software ist schließlich ein sozialer Prozess – nur mit mehr Semikolons.
 

@@ -69,6 +69,20 @@ const NARROW_WIDTH: f32 = 1100.0;
 const WIDE_WIDTH: f32 = 1200.0;
 const MATRIX_MIN_HEIGHT: f32 = 160.0;
 
+/// Ein Finger (oder die Maus) zieht über eine Matrixzeile und setzt alle
+/// berührten Steps auf denselben Zustand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PaintStroke {
+    lane: usize,
+    origin: usize,
+    /// Zielzustand: Step aktiv (Edit) bzw. Live-Skip gesetzt (Perform).
+    value: bool,
+    /// Wurde schon ein zweiter Step berührt? Erst dann ist es ein Strich und
+    /// kein Tipp.
+    painting: bool,
+    visited: [bool; STEPS_PER_LANE],
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WorkMode {
     Edit,
@@ -132,6 +146,10 @@ pub struct KlausApp {
     /// Geteiltes Piano-Roll eingeklappt; `None` = beim ersten Bild nach
     /// Fensterhöhe entscheiden.
     piano_roll_collapsed: Option<bool>,
+    /// Höhe der Notenzeilen relativ zur Touch-Mindestgröße (1,0 bis 2,0).
+    piano_row_zoom: f32,
+    /// Laufender Malstrich über die Matrix.
+    paint_stroke: Option<PaintStroke>,
     recent_cards: Vec<ProjectCard>,
     folder_cards: Vec<ProjectCard>,
     /// Wartet auf die Antwort, was mit ungesicherten Änderungen geschieht.
@@ -383,6 +401,8 @@ impl KlausApp {
             project_browser_open: false,
             midi_bar_open: false,
             piano_roll_collapsed: None,
+            piano_row_zoom: 1.0,
+            paint_stroke: None,
             recent_cards: Vec::new(),
             folder_cards: Vec::new(),
             pending_request: None,
@@ -1070,6 +1090,319 @@ mod tests {
         drop(app);
         let _ = std::fs::remove_file(autosave);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Spielt Eingaben über mehrere Bilder ab; jede Liste ist ein Bild.
+    fn play(
+        ctx: &eframe::egui::Context,
+        app: &mut super::KlausApp,
+        frames: Vec<(f64, Vec<eframe::egui::Event>)>,
+        draw: fn(&mut super::KlausApp, &eframe::egui::Context),
+    ) -> Vec<eframe::egui::epaint::ClippedShape> {
+        let mut shapes = Vec::new();
+        for (time, events) in frames {
+            let input = eframe::egui::RawInput {
+                screen_rect: Some(eframe::egui::Rect::from_min_size(
+                    eframe::egui::Pos2::ZERO,
+                    eframe::egui::vec2(1440.0, 900.0),
+                )),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            shapes = ctx.run(input, |ctx| draw(app, ctx)).shapes;
+        }
+        shapes
+    }
+
+    fn press(pos: eframe::egui::Pos2, pressed: bool) -> Vec<eframe::egui::Event> {
+        vec![
+            eframe::egui::Event::PointerMoved(pos),
+            eframe::egui::Event::PointerButton {
+                pos,
+                button: eframe::egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            },
+        ]
+    }
+
+    fn touch(pos: eframe::egui::Pos2, phase: eframe::egui::TouchPhase) -> eframe::egui::Event {
+        eframe::egui::Event::Touch {
+            device_id: eframe::egui::TouchDeviceId(1),
+            id: eframe::egui::TouchId(1),
+            phase,
+            pos,
+            force: None,
+        }
+    }
+
+    /// Mittelpunkte aller gefüllten Rechtecke einer Farbe, von oben nach unten
+    /// und links nach rechts.
+    fn rects_filled(
+        shapes: &[eframe::egui::epaint::ClippedShape],
+        fill: eframe::egui::Color32,
+    ) -> Vec<eframe::egui::Rect> {
+        let mut rects: Vec<eframe::egui::Rect> = shapes
+            .iter()
+            .filter_map(|shape| match &shape.shape {
+                eframe::egui::epaint::Shape::Rect(rect) if rect.fill == fill => Some(rect.rect),
+                _ => None,
+            })
+            .collect();
+        rects.sort_by(|a, b| {
+            (a.top().round() as i32, a.left().round() as i32)
+                .cmp(&(b.top().round() as i32, b.left().round() as i32))
+        });
+        rects
+    }
+
+    #[test]
+    fn swiping_across_a_row_paints_steps_and_a_tap_toggles_one() {
+        let (ctx, mut app, autosave) = test_app("paint");
+        for lane in &mut app.project.lanes {
+            lane.steps = vec![crate::model::Step::rest(); 16];
+        }
+        let draw = |app: &mut super::KlausApp, ctx: &eframe::egui::Context| {
+            app.matrix(ctx);
+        };
+        let rest = eframe::egui::Color32::from_rgb(18, 24, 27);
+        let shapes = play(&ctx, &mut app, vec![(0.0, vec![])], draw);
+        let steps = rects_filled(&shapes, rest);
+        assert!(steps.len() >= 32, "Steps gefunden: {}", steps.len());
+        let row: Vec<_> = steps[..16].iter().map(|rect| rect.center()).collect();
+
+        // Drücken auf Step 1, über Steps 2 bis 4 wischen, loslassen.
+        let mut frames = vec![(0.1, press(row[0], true))];
+        for (index, pos) in row[1..4].iter().enumerate() {
+            frames.push((
+                0.15 + index as f64 * 0.05,
+                vec![eframe::egui::Event::PointerMoved(*pos)],
+            ));
+        }
+        frames.push((0.4, press(row[3], false)));
+        frames.push((0.5, vec![]));
+        play(&ctx, &mut app, frames, draw);
+        let active: Vec<bool> = app.project.lanes[0]
+            .steps
+            .iter()
+            .map(|step| step.state == crate::model::StepState::Active)
+            .collect();
+        assert_eq!(&active[..5], &[true, true, true, true, false], "{active:?}");
+        assert!(
+            app.project.lanes[1]
+                .steps
+                .iter()
+                .all(|step| step.notes.is_empty())
+        );
+
+        // Ein einfacher Tipp schaltet nur einen Step um.
+        play(
+            &ctx,
+            &mut app,
+            vec![
+                (1.0, press(row[8], true)),
+                (1.05, press(row[8], false)),
+                (1.1, vec![]),
+            ],
+            draw,
+        );
+        assert_eq!(
+            app.project.lanes[0].steps[8].state,
+            crate::model::StepState::Active
+        );
+        assert_eq!(
+            app.project.lanes[0].steps[9].state,
+            crate::model::StepState::Rest
+        );
+
+        // Zurückwischen über aktive Steps schaltet sie wieder aus.
+        let mut frames = vec![(2.0, press(row[2], true))];
+        frames.push((2.05, vec![eframe::egui::Event::PointerMoved(row[1])]));
+        frames.push((2.1, vec![eframe::egui::Event::PointerMoved(row[0])]));
+        frames.push((2.2, press(row[0], false)));
+        frames.push((2.3, vec![]));
+        play(&ctx, &mut app, frames, draw);
+        let active: Vec<bool> = app.project.lanes[0].steps[..4]
+            .iter()
+            .map(|step| step.state == crate::model::StepState::Active)
+            .collect();
+        assert_eq!(active, vec![false, false, false, true]);
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn long_press_on_a_step_works_like_a_right_click() {
+        let (ctx, mut app, autosave) = test_app("long-press");
+        app.project.lanes[0].steps = vec![crate::model::Step::rest(); 16];
+        let draw = |app: &mut super::KlausApp, ctx: &eframe::egui::Context| {
+            app.matrix(ctx);
+        };
+        let rest = eframe::egui::Color32::from_rgb(18, 24, 27);
+        let shapes = play(&ctx, &mut app, vec![(0.0, vec![])], draw);
+        let target = rects_filled(&shapes, rest)[5].center();
+        let mut down = press(target, true);
+        down.insert(0, touch(target, eframe::egui::TouchPhase::Start));
+        let mut up = press(target, false);
+        up.insert(0, touch(target, eframe::egui::TouchPhase::End));
+        play(
+            &ctx,
+            &mut app,
+            vec![
+                (1.0, down),
+                (1.5, vec![]),
+                (2.2, vec![]),
+                (2.3, up),
+                (2.4, vec![]),
+            ],
+            draw,
+        );
+        assert_eq!(
+            app.project.lanes[0].steps[5].state,
+            crate::model::StepState::Skip,
+            "langes Drücken setzt Skip, ohne danach noch als Tipp zu zählen"
+        );
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn take_timeline_zooms_by_pinch_and_fits_on_double_tap() {
+        let (ctx, mut app, autosave) = test_app("take-gestures");
+        app.performance_window_open = true;
+        app.performance_zoom = Some(60.0);
+        let draw = |app: &mut super::KlausApp, ctx: &eframe::egui::Context| {
+            app.performance_window(ctx);
+        };
+        let lane = eframe::egui::Color32::from_rgb(13, 21, 25);
+        // Fenster blenden kurz ein; danach stimmen die Farben.
+        let shapes = play(
+            &ctx,
+            &mut app,
+            vec![(0.0, vec![]), (0.3, vec![]), (0.6, vec![])],
+            draw,
+        );
+        let timeline = rects_filled(&shapes, lane)[0];
+        // Ein freier Punkt der Spur, abseits der Ereignismarker.
+        let spot = eframe::egui::pos2(timeline.left() + 8.0, timeline.bottom() - 6.0);
+        play(
+            &ctx,
+            &mut app,
+            vec![(
+                0.7,
+                vec![
+                    eframe::egui::Event::PointerMoved(spot),
+                    eframe::egui::Event::Zoom(2.0),
+                ],
+            )],
+            draw,
+        );
+        let zoomed = app.performance_zoom.expect("Zoom gesetzt");
+        assert!(zoomed > 100.0, "gespreizt: {zoomed}");
+        play(
+            &ctx,
+            &mut app,
+            vec![
+                (1.0, press(spot, true)),
+                (1.05, press(spot, false)),
+                (1.15, press(spot, true)),
+                (1.2, press(spot, false)),
+                (1.3, vec![]),
+            ],
+            draw,
+        );
+        assert_eq!(app.performance_zoom, None, "Doppeltipp passt ein");
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn composer_fits_on_double_tap_and_piano_rows_grow_by_pinch() {
+        let (ctx, mut app, autosave) = test_app("composer-gestures");
+        let scene_id = app.project.scenes[0].id;
+        let clip = app
+            .project
+            .add_song_clip(crate::model::SongClipSource::Scene { scene_id });
+        // Lang genug, dass „einpassen“ kleiner als der Startzoom ist.
+        app.project.song_clips[clip].bars = 64;
+        app.composer_open = true;
+        app.composer_zoom = 90.0;
+        let draw = |app: &mut super::KlausApp, ctx: &eframe::egui::Context| {
+            app.composer_window(ctx);
+        };
+        let background = eframe::egui::Color32::from_rgb(11, 17, 21);
+        // Fenster blenden kurz ein; danach stimmen die Farben.
+        let shapes = play(
+            &ctx,
+            &mut app,
+            vec![(0.0, vec![]), (0.3, vec![]), (0.6, vec![])],
+            draw,
+        );
+        let timeline = rects_filled(&shapes, background)[0];
+        let ruler = eframe::egui::pos2(timeline.left() + 30.0, timeline.top() + 6.0);
+        play(
+            &ctx,
+            &mut app,
+            vec![
+                (1.0, press(ruler, true)),
+                (1.05, press(ruler, false)),
+                (1.15, press(ruler, true)),
+                (1.2, press(ruler, false)),
+                (1.3, vec![]),
+            ],
+            draw,
+        );
+        assert!(
+            app.composer_zoom < 90.0,
+            "eingepasst: {}",
+            app.composer_zoom
+        );
+        let fitted = app.composer_zoom;
+        play(
+            &ctx,
+            &mut app,
+            vec![(
+                2.0,
+                vec![
+                    eframe::egui::Event::PointerMoved(ruler),
+                    eframe::egui::Event::Zoom(1.5),
+                ],
+            )],
+            draw,
+        );
+        assert!(
+            app.composer_zoom > fitted,
+            "gespreizt: {}",
+            app.composer_zoom
+        );
+
+        app.composer_open = false;
+        let draw = |app: &mut super::KlausApp, ctx: &eframe::egui::Context| {
+            app.piano_roll(ctx);
+        };
+        play(
+            &ctx,
+            &mut app,
+            vec![
+                (3.0, vec![]),
+                (
+                    3.1,
+                    vec![
+                        eframe::egui::Event::PointerMoved(eframe::egui::pos2(700.0, 860.0)),
+                        eframe::egui::Event::Zoom(1.5),
+                    ],
+                ),
+            ],
+            draw,
+        );
+        assert!(
+            (app.piano_row_zoom - 1.5).abs() < 0.01,
+            "Zeilenzoom {}",
+            app.piano_row_zoom
+        );
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
     }
 
     #[test]

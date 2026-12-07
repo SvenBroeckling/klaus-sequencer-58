@@ -10,6 +10,12 @@
 - UI-Größe 80–150 % per Strg + / - / 0 oder im INFO-Fenster, gespeichert in `settings.klaus58.json`
 - Infofenster zeigt die Version ohne „PROTOTYPE“
 - Layout-Test für 1920 × 1280 bei 100, 125, 150 und 200 % sowie das Mindestfenster
+- **Steps malen:** Wischen über eine Matrixzeile setzt alle berührten Steps auf denselben Zustand (aktiv oder still; im Perform-Modus Live-Skips); ein Tipp ohne Wischen bleibt ein Tipp, und während des Strichs scrollt die Matrix nicht
+- **Langes Drücken** wirkt wie Rechtsklick: auf Matrix-Steps Skip, auf Stepnummern im Piano-Roll Auswahl erweitern
+- **Spreizen** zoomt Composer und Take-Zeitleiste, im Piano-Roll werden die Notenzeilen bis aufs Doppelte größer; Touchpad-Spreizen und Strg + Mausrad wirken genauso
+- **Doppeltipp** auf Lineal, Marker- oder Clipzeile im Composer und auf die Take-Zeitleiste passt den Zoom ein
+- Hinweiszeile der Matrix nennt die Gesten; rechts steht jetzt die echte aktive Szene und der Projekttitel statt eines festen Platzhalters
+- Tests spielen Wischen, langes Drücken, Doppeltipp und Spreizen als echte Eingaben ab
 
 ## 1.0.0 – Klaus geht auf Tour (Dezember 2026)
 
