@@ -36,6 +36,19 @@ pub struct MidiInputMessage {
     pub len: u8,
 }
 
+/// Eingehendes MIDI-Realtime-Byte für Clock, Start, Continue oder Stop.
+///
+/// Diese Bytes gehen nicht über die Oberfläche, sondern direkt an den
+/// Sequencer-Thread, damit der Follower-Modus nicht vom Bildtakt abhängt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClockMessage {
+    pub status: u8,
+    pub received: Instant,
+}
+
+/// Puffer für Clock-Bytes, bis der Sequencer sie abholt (gut 20 s bei 120 BPM).
+const CLOCK_QUEUE_SIZE: usize = 1024;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MidiInputEvent {
     Ports(Vec<String>),
@@ -141,6 +154,7 @@ pub struct MidiService {
 pub struct MidiInputService {
     command_tx: SyncSender<MidiInputCommand>,
     event_rx: Receiver<MidiInputEvent>,
+    clock_rx: Option<Receiver<ClockMessage>>,
     worker: Option<JoinHandle<()>>,
 }
 
@@ -216,13 +230,15 @@ impl MidiInputService {
     pub fn new() -> Self {
         let (command_tx, command_rx) = mpsc::sync_channel(64);
         let (event_tx, event_rx) = mpsc::channel();
+        let (clock_tx, clock_rx) = mpsc::sync_channel(CLOCK_QUEUE_SIZE);
         let worker = thread::Builder::new()
             .name("klaus-midi-input".to_owned())
-            .spawn(move || input_worker_loop(command_rx, event_tx))
+            .spawn(move || input_worker_loop(command_rx, event_tx, clock_tx))
             .expect("MIDI-Eingangsthread muss gestartet werden können");
         let service = Self {
             command_tx,
             event_rx,
+            clock_rx: Some(clock_rx),
             worker: Some(worker),
         };
         service.refresh_ports();
@@ -245,6 +261,11 @@ impl MidiInputService {
 
     pub fn poll_event(&self) -> Option<MidiInputEvent> {
         self.event_rx.try_recv().ok()
+    }
+
+    /// Übergibt den Empfänger für Clock-Bytes, einmalig, an den Sequencer-Thread.
+    pub fn take_clock_receiver(&mut self) -> Option<Receiver<ClockMessage>> {
+        self.clock_rx.take()
     }
 }
 
@@ -427,6 +448,7 @@ fn worker_loop(command_rx: Receiver<MidiCommand>, event_tx: mpsc::Sender<MidiEve
 fn input_worker_loop(
     command_rx: Receiver<MidiInputCommand>,
     event_tx: mpsc::Sender<MidiInputEvent>,
+    clock_tx: SyncSender<ClockMessage>,
 ) {
     let mut connection: Option<MidiInputConnection<()>> = None;
     let _ = event_tx.send(MidiInputEvent::Status(MidiStatus::Disconnected));
@@ -442,7 +464,7 @@ fn input_worker_loop(
             Ok(MidiInputCommand::Connect(name)) => {
                 connection = None;
                 let _ = event_tx.send(MidiInputEvent::Status(MidiStatus::Connecting(name.clone())));
-                match connect_input(&name, event_tx.clone()) {
+                match connect_input(&name, event_tx.clone(), clock_tx.clone()) {
                     Ok(open_connection) => {
                         connection = Some(open_connection);
                         let _ = event_tx.send(MidiInputEvent::Status(MidiStatus::Connected(name)));
@@ -507,9 +529,15 @@ fn connect_output(name: &str) -> Result<MidiOutputConnection, String> {
         .map_err(|error| format!("Verbindung zu '{name}' fehlgeschlagen: {error}"))
 }
 
+/// Realtime-Bytes, die der Sequencer-Thread im Follower-Modus auswertet.
+pub fn is_clock_status(status: u8) -> bool {
+    matches!(status, 0xF8 | 0xFA | 0xFB | 0xFC)
+}
+
 fn connect_input(
     name: &str,
     event_tx: mpsc::Sender<MidiInputEvent>,
+    clock_tx: SyncSender<ClockMessage>,
 ) -> Result<MidiInputConnection<()>, String> {
     let mut input = MidiInput::new("K.L.A.U.S. Sequencer 58")
         .map_err(|error| format!("MIDI-Eingang konnte nicht initialisiert werden: {error}"))?;
@@ -529,6 +557,13 @@ fn connect_input(
             "K.L.A.U.S. MIDI In",
             move |timestamp, bytes, ()| {
                 if bytes.is_empty() {
+                    return;
+                }
+                if is_clock_status(bytes[0]) {
+                    let _ = clock_tx.try_send(ClockMessage {
+                        status: bytes[0],
+                        received: Instant::now(),
+                    });
                     return;
                 }
                 let mut data = [0_u8; 3];

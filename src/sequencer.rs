@@ -1,7 +1,9 @@
 //! Eigener Sequencer-Thread mit Vorausplanung.
 //!
-//! Der Thread wacht etwa jede Millisekunde auf und plant alle Noten, Clock-Pulse
-//! und Panic-Nachrichten, die in den nächsten [`LOOKAHEAD`] fällig werden. Jede
+//! Der Thread wacht etwa jede Millisekunde auf und plant alle Step- und
+//! Arpeggiator-Noten, Clock-Pulse und Panic-Nachrichten, die in den nächsten
+//! [`LOOKAHEAD`] fällig werden. Eingehende MIDI-Clock im Follower-Modus wertet
+//! er ebenfalls selbst aus. Jede
 //! Nachricht erhält dabei ihren exakten Zeitpunkt; der MIDI-Worker sendet sie
 //! dann pünktlich. Wie oft die Oberfläche neu zeichnet, spielt für das Timing
 //! keine Rolle mehr.
@@ -12,12 +14,14 @@
 //! Timing davon unberührt.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::arpeggiator::{ArpNote, Arpeggiator};
 use crate::engine::{StepTrigger, division_seconds, probability_hits};
-use crate::midi::{MidiSender, note_off, note_on};
+use crate::midi::{ClockMessage, MidiSender, note_off, note_on};
 use crate::model::{LaneKind, MidiClockMode, Project, StepState};
 use crate::transport::{Transport, TransportOutput};
 
@@ -36,21 +40,29 @@ const PROBABILITY_SEED: u64 = 58;
 pub struct SequencerCore {
     pub project: Project,
     pub transport: Transport,
-    /// Bis hierhin ist bereits geplant; `None`, solange der Transport steht.
+    pub arp: Arpeggiator,
+    /// Bis hierhin sind Steps geplant; `None`, solange der Transport steht.
     scheduled_until: Option<Instant>,
-    /// Im Follower-Modus vergangene Musikzeit, die der Arpeggiator noch abholen muss.
-    pub follower_seconds: f64,
+    /// Bis hierhin sind Arp-Noten geplant; `None`, solange der Arp schweigt.
+    arp_scheduled_until: Option<Instant>,
+    /// Zeitpunkt des letzten empfangenen Clock-Pulses im Follower-Modus.
+    pub last_external_clock: Option<Instant>,
+    /// Neue Statuszeile für die Clock-Anzeige, bis die Oberfläche sie abholt.
+    pub clock_status: Option<String>,
     /// Anzahl der Noten, die nach einer Blockade zu spät gewesen wären.
     pub late_notes_dropped: u64,
 }
 
 impl SequencerCore {
-    pub fn new(project: Project, transport: Transport) -> Self {
+    pub fn new(project: Project, transport: Transport, arp: Arpeggiator) -> Self {
         Self {
             project,
             transport,
+            arp,
             scheduled_until: None,
-            follower_seconds: 0.0,
+            arp_scheduled_until: None,
+            last_external_clock: None,
+            clock_status: None,
             late_notes_dropped: 0,
         }
     }
@@ -76,12 +88,15 @@ pub enum PlannedMidi {
     Panic {
         at: Instant,
     },
+    /// Alle geplanten Nachrichten verwerfen und sofort Panic senden.
+    ClearAndPanic,
 }
 
 impl PlannedMidi {
     pub fn at(self) -> Instant {
         match self {
             Self::Message { at, .. } | Self::Panic { at } => at,
+            Self::ClearAndPanic => Instant::now(),
         }
     }
 }
@@ -92,25 +107,32 @@ impl PlannedMidi {
 /// sich das Timing ohne Thread und ohne MIDI-Gerät exakt testen.
 pub fn plan(core: &mut SequencerCore, now: Instant) -> Vec<PlannedMidi> {
     let mut planned = Vec::new();
+    let follower_seconds = plan_steps(core, now, &mut planned);
+    plan_arpeggiator(core, now, follower_seconds, &mut planned);
+    planned
+}
+
+/// Plant Steps, Clock und Transportereignisse. Liefert im Follower-Modus die
+/// vergangene Musikzeit, damit der Arpeggiator mitlaufen kann.
+fn plan_steps(core: &mut SequencerCore, now: Instant, planned: &mut Vec<PlannedMidi>) -> f64 {
     if !core.transport.engine.playing {
         core.scheduled_until = None;
-        return planned;
+        return 0.0;
     }
 
     if core.project.midi_clock_mode == MidiClockMode::Follower {
         // Externe Clock lässt sich nicht vorhersagen: alles gilt ab sofort.
         core.scheduled_until = None;
         let seconds = core.transport.advance_clock(&mut core.project, 0.0);
-        core.follower_seconds += seconds;
-        push_transport_outputs(&mut core.transport, now, now, &mut planned);
+        push_transport_outputs(&mut core.transport, now, now, planned);
         let triggers =
             core.transport
                 .engine
                 .update(&core.project, &core.transport.live_skips, seconds);
         for trigger in &triggers {
-            push_step(&core.project, &core.transport, trigger, now, &mut planned);
+            push_step(&core.project, &core.transport, trigger, now, planned);
         }
-        return planned;
+        return seconds;
     }
 
     // Ein frischer Start beginnt jetzt, auch wenn noch eine alte Planung lief
@@ -122,12 +144,12 @@ pub fn plan(core: &mut SequencerCore, now: Instant) -> Vec<PlannedMidi> {
     };
     let window_end = now + LOOKAHEAD;
     if window_end <= window_start {
-        return planned;
+        return 0.0;
     }
     let delta = (window_end - window_start).as_secs_f64();
 
     core.transport.advance_clock(&mut core.project, delta);
-    push_transport_outputs(&mut core.transport, window_start, now, &mut planned);
+    push_transport_outputs(&mut core.transport, window_start, now, planned);
 
     let triggers = core
         .transport
@@ -139,11 +161,116 @@ pub fn plan(core: &mut SequencerCore, now: Instant) -> Vec<PlannedMidi> {
             core.late_notes_dropped += 1;
             continue;
         }
-        push_step(&core.project, &core.transport, trigger, at, &mut planned);
+        push_step(&core.project, &core.transport, trigger, at, planned);
     }
 
     core.scheduled_until = core.transport.engine.playing.then_some(window_end);
-    planned
+    0.0
+}
+
+/// Plant Arp-Noten. Der Arpeggiator läuft auch bei stehendem Transport, außer
+/// im Follower-Modus: Dort bestimmt die externe Clock sein Tempo.
+fn plan_arpeggiator(
+    core: &mut SequencerCore,
+    now: Instant,
+    follower_seconds: f64,
+    planned: &mut Vec<PlannedMidi>,
+) {
+    if core.project.midi_clock_mode == MidiClockMode::Follower {
+        core.arp_scheduled_until = None;
+        for note in core.arp.advance(&core.project, follower_seconds) {
+            push_arp_note(
+                &note,
+                now + Duration::from_secs_f64(note.offset_seconds),
+                planned,
+            );
+        }
+        return;
+    }
+
+    // Startet der Arp gerade, beginnt er jetzt und nicht an einer alten Grenze.
+    let window_start = if core.arp.running {
+        core.arp_scheduled_until.unwrap_or(now)
+    } else {
+        now
+    };
+    let window_end = now + LOOKAHEAD;
+    if window_end <= window_start {
+        return;
+    }
+    let delta = (window_end - window_start).as_secs_f64();
+    for note in core.arp.advance(&core.project, delta) {
+        let at = window_start + Duration::from_secs_f64(note.offset_seconds);
+        if at + LATE_TOLERANCE < now {
+            core.late_notes_dropped += 1;
+            continue;
+        }
+        push_arp_note(&note, at, planned);
+    }
+    core.arp_scheduled_until = core.arp.running.then_some(window_end);
+}
+
+fn push_arp_note(note: &ArpNote, at: Instant, planned: &mut Vec<PlannedMidi>) {
+    planned.push(PlannedMidi::Message {
+        at,
+        data: note_on(note.channel, note.pitch, note.velocity),
+        len: 3,
+    });
+    planned.push(PlannedMidi::Message {
+        at: at + Duration::from_secs_f64(note.gate_seconds),
+        data: note_off(note.channel, note.pitch),
+        len: 3,
+    });
+}
+
+/// Wertet ein eingehendes Clock-Byte aus; nur im Follower-Modus.
+pub fn receive_clock(
+    core: &mut SequencerCore,
+    message: ClockMessage,
+    planned: &mut Vec<PlannedMidi>,
+) {
+    if core.project.midi_clock_mode != MidiClockMode::Follower {
+        return;
+    }
+    match message.status {
+        0xF8 => {
+            if let Some(previous) = core.last_external_clock {
+                let elapsed = message
+                    .received
+                    .saturating_duration_since(previous)
+                    .as_secs_f64();
+                if elapsed > 0.001 {
+                    let measured = (60.0 / (elapsed * 24.0)).clamp(20.0, 300.0) as f32;
+                    core.project.bpm = core.project.bpm * 0.8 + measured * 0.2;
+                }
+            }
+            core.last_external_clock = Some(message.received);
+            core.clock_status = Some(format!("CLOCK FOLLOWER · {:.1} BPM", core.project.bpm));
+            if core.transport.engine.playing {
+                core.transport.external_clock_pulses =
+                    core.transport.external_clock_pulses.wrapping_add(1);
+            }
+        }
+        0xFA => {
+            let transport = &mut core.transport;
+            transport.engine.stop();
+            transport.pulses = 0;
+            transport.clock_accumulator = 0.0;
+            transport.external_clock_pulses = 0;
+            transport.engine.start();
+            core.clock_status = Some("CLOCK START EMPFANGEN".to_owned());
+        }
+        0xFB => {
+            core.transport.engine.start();
+            core.clock_status = Some("CLOCK CONTINUE EMPFANGEN".to_owned());
+        }
+        0xFC => {
+            core.transport.engine.pause();
+            planned.push(PlannedMidi::ClearAndPanic);
+            core.clock_status = Some("CLOCK STOP EMPFANGEN".to_owned());
+        }
+        _ => {}
+    }
 }
 
 fn push_transport_outputs(
@@ -237,6 +364,7 @@ fn send(midi: &MidiSender, planned: Vec<PlannedMidi>) {
         match item {
             PlannedMidi::Message { at, data, len } => midi.schedule_short(at, data, len),
             PlannedMidi::Panic { at } => midi.schedule_panic(at),
+            PlannedMidi::ClearAndPanic => midi.panic(),
         }
     }
 }
@@ -248,7 +376,11 @@ pub struct SequencerThread {
 }
 
 impl SequencerThread {
-    pub fn spawn(core: SharedCore, midi: MidiSender) -> Self {
+    pub fn spawn(
+        core: SharedCore,
+        midi: MidiSender,
+        clock_rx: Option<Receiver<ClockMessage>>,
+    ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let thread_stop = Arc::clone(&stop);
         let handle = thread::Builder::new()
@@ -257,7 +389,13 @@ impl SequencerThread {
                 while !thread_stop.load(Ordering::Relaxed) {
                     {
                         let mut core = lock(&core);
-                        let planned = plan(&mut core, Instant::now());
+                        let mut planned = Vec::new();
+                        if let Some(clock_rx) = &clock_rx {
+                            while let Ok(message) = clock_rx.try_recv() {
+                                receive_clock(&mut core, message, &mut planned);
+                            }
+                        }
+                        planned.extend(plan(&mut core, Instant::now()));
                         // Unter der Sperre senden: So kann ein Stop aus der
                         // Oberfläche nie zwischen Planung und Versand rutschen.
                         send(&midi, planned);
@@ -291,6 +429,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{LATE_TOLERANCE, PlannedMidi, SequencerCore, plan};
+    use crate::arpeggiator::Arpeggiator;
     use crate::model::{Direction, MidiClockMode, Project, SongClipSource, Step, StepDivision};
     use crate::transport::Transport;
 
@@ -310,7 +449,7 @@ mod tests {
         chain.division = StepDivision::Sixteenth;
         chain.swing = 0.5;
         chain.direction = Direction::Forward;
-        SequencerCore::new(project, Transport::default())
+        SequencerCore::new(project, Transport::default(), Arpeggiator::default())
     }
 
     fn start(core: &mut SequencerCore) {
@@ -486,7 +625,7 @@ mod tests {
             .iter()
             .filter_map(|item| match item {
                 PlannedMidi::Panic { at } => Some(seconds_since(t0, *at)),
-                PlannedMidi::Message { .. } => None,
+                PlannedMidi::Message { .. } | PlannedMidi::ClearAndPanic => None,
             })
             .collect();
         assert_eq!(panics.len(), 1);
@@ -500,7 +639,6 @@ mod tests {
         let now = Instant::now();
         core.transport.external_clock_pulses = 6;
         let planned = plan(&mut core, now);
-        assert!((core.follower_seconds - 0.125).abs() < 1e-9);
         let notes = note_ons(&planned, now);
         assert!(!notes.is_empty());
         assert!(notes.iter().all(|time| *time == 0.0));
@@ -516,7 +654,8 @@ mod tests {
         }
         let midi = crate::midi::MidiService::new();
         let started = Instant::now();
-        let mut thread = super::SequencerThread::spawn(std::sync::Arc::clone(&core), midi.sender());
+        let mut thread =
+            super::SequencerThread::spawn(std::sync::Arc::clone(&core), midi.sender(), None);
         std::thread::sleep(Duration::from_millis(200));
         thread.stop();
         let elapsed = started.elapsed() + super::LOOKAHEAD;
@@ -529,6 +668,116 @@ mod tests {
         let after_stop = super::lock(&core).transport.pulses;
         std::thread::sleep(Duration::from_millis(20));
         assert_eq!(super::lock(&core).transport.pulses, after_stop);
+    }
+
+    fn with_arp(mut core: SequencerCore, notes: &[u8]) -> SequencerCore {
+        let settings = &mut core.project.chains[0].arpeggiator;
+        settings.enabled = true;
+        settings.mode = crate::model::ArpMode::Up;
+        settings.latch = false;
+        settings.octaves = 1;
+        settings.ratchets = 1;
+        settings.division = StepDivision::Sixteenth;
+        core.arp.chain = Some(0);
+        for pitch in notes {
+            core.arp.held_notes.insert(*pitch);
+            core.arp.velocities.insert(*pitch, 100);
+        }
+        core
+    }
+
+    fn pitches(planned: &[PlannedMidi]) -> Vec<u8> {
+        planned
+            .iter()
+            .filter_map(|item| match item {
+                PlannedMidi::Message { data, .. } if data[0] & 0xF0 == 0x90 => Some(data[1]),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn arpeggiator_plays_on_the_grid_without_running_transport() {
+        let mut core = with_arp(core(MidiClockMode::Internal), &[60, 64, 67]);
+        let t0 = Instant::now();
+        let planned = run(&mut core, t0, 1.0);
+        let notes = note_ons(&planned, t0);
+        assert!(notes.len() >= 8);
+        for (index, time) in notes.iter().enumerate() {
+            let expected = 0.125 * index as f64;
+            assert!(
+                (time - expected).abs() < 1e-6,
+                "Arp-Note {index} bei {time}"
+            );
+        }
+        assert_eq!(&pitches(&planned)[..6], &[60, 64, 67, 60, 64, 67]);
+    }
+
+    #[test]
+    fn arpeggiator_starts_at_once_after_a_pause() {
+        let mut core = with_arp(core(MidiClockMode::Internal), &[60]);
+        let t0 = Instant::now();
+        let _ = run(&mut core, t0, 0.3);
+        let held = std::mem::take(&mut core.arp.held_notes);
+        let silent = plan(&mut core, t0 + Duration::from_millis(400));
+        assert!(note_ons(&silent, t0).is_empty());
+
+        core.arp.held_notes = held;
+        let again = t0 + Duration::from_millis(650);
+        let first = note_ons(&plan(&mut core, again), t0);
+        assert!(
+            (first[0] - 0.65).abs() < 1e-9,
+            "Arp startet bei {} s",
+            first[0]
+        );
+    }
+
+    fn clock(status: u8, received: Instant) -> crate::midi::ClockMessage {
+        crate::midi::ClockMessage { status, received }
+    }
+
+    #[test]
+    fn follower_clock_starts_measures_tempo_and_stops() {
+        let mut core = core(MidiClockMode::Follower);
+        core.project.bpm = 100.0;
+        let t0 = Instant::now();
+        let mut planned = Vec::new();
+
+        super::receive_clock(&mut core, clock(0xFA, t0), &mut planned);
+        assert!(core.transport.engine.playing);
+
+        // 120 BPM: ein Puls alle 1/48 s.
+        let mut notes = 0;
+        for pulse in 1..=24 {
+            let at = t0 + Duration::from_secs_f64(pulse as f64 / 48.0);
+            super::receive_clock(&mut core, clock(0xF8, at), &mut planned);
+            notes += note_ons(&plan(&mut core, at), t0).len();
+        }
+        assert_eq!(core.transport.pulses, 24);
+        assert!(
+            (core.project.bpm - 120.0).abs() < 1.0,
+            "{} BPM",
+            core.project.bpm
+        );
+        assert!(
+            core.clock_status
+                .as_deref()
+                .is_some_and(|s| s.contains("BPM"))
+        );
+        assert!((4..=5).contains(&notes), "{notes} Noten in einer Viertel");
+
+        super::receive_clock(&mut core, clock(0xFC, t0), &mut planned);
+        assert!(!core.transport.engine.playing);
+        assert!(planned.contains(&PlannedMidi::ClearAndPanic));
+    }
+
+    #[test]
+    fn clock_input_is_ignored_unless_following() {
+        let mut core = core(MidiClockMode::Internal);
+        let mut planned = Vec::new();
+        super::receive_clock(&mut core, clock(0xFA, Instant::now()), &mut planned);
+        assert!(!core.transport.engine.playing);
+        assert!(core.clock_status.is_none());
     }
 
     #[test]
