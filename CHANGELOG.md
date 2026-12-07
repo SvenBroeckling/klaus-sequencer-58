@@ -22,6 +22,7 @@ Erstes Release seit 0.9.6. Es enthält alle Änderungen aus 0.10 bis 0.13; die Z
 - Live-Vorschau aller acht Reihen; Ergebnis als neue Szene mit neuen Pattern
 - Energie und Akkordfolge im Projekt gespeichert, ältere Projekte laden mit Standardwerten
 - README auf den Stand von v0.13 gebracht, Roadmap bis v0.13 als erledigt markiert
+- Releases entstehen automatisch: Ein Versions-Tag veröffentlicht die EXE aus dem CI-Build mit SHA-256 und der Notiz aus `release-notes/`
 
 ### 0.12 – Klaus zeichnet Kurven
 
