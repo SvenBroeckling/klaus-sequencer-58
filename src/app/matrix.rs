@@ -74,6 +74,8 @@ impl KlausApp {
                                         "L".to_owned()
                                     } else if step.state == StepState::Skip {
                                         "X".to_owned()
+                                    } else if let Some(condition) = step.condition {
+                                        condition.label()
                                     } else if step.ratchets > 1 {
                                         format!("{}", step.ratchets)
                                     } else if step.notes.len() > 1 {

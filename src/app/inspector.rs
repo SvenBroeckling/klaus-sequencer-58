@@ -33,6 +33,42 @@ impl KlausApp {
                         ui.label(RichText::new("RATCHETS").color(theme::MUTED).size(9.0));
                         ui.add(egui::Slider::new(&mut step.ratchets, 1..=8));
 
+                        ui.label(RichText::new("BEDINGUNG").color(theme::MUTED).size(9.0));
+                        ui.horizontal(|ui| {
+                            if touch_choice(ui, step.condition.is_none(), "IMMER").clicked() {
+                                step.condition = None;
+                            }
+                            if touch_choice(ui, step.condition.is_some(), "A:B").clicked()
+                                && step.condition.is_none()
+                            {
+                                step.condition = Some(TrigCondition::new(1, 2));
+                            }
+                        });
+                        if let Some(condition) = &mut step.condition {
+                            let mut a = condition.a;
+                            let mut b = condition.b;
+                            ui.add(
+                                egui::Slider::new(
+                                    &mut b,
+                                    TrigCondition::MIN_CYCLE..=TrigCondition::MAX_CYCLE,
+                                )
+                                .text("B · ZYKLUS"),
+                            );
+                            a = a.min(b);
+                            ui.add(egui::Slider::new(&mut a, 1..=b).text("A · DURCHLAUF"));
+                            *condition = TrigCondition::new(a, b);
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} · SPIELT IM {}. VON {} DURCHLÄUFEN",
+                                    condition.label(),
+                                    condition.a,
+                                    condition.b
+                                ))
+                                .color(theme::CYAN)
+                                .size(10.0),
+                            );
+                        }
+
                         let mut velocity = step.notes.first().map_or(100, |note| note.velocity);
                         ui.label(RichText::new("VELOCITY").color(theme::MUTED).size(9.0));
                         if ui.add(egui::Slider::new(&mut velocity, 1..=127)).changed() {

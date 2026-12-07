@@ -110,6 +110,7 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 - großer, skalierbarer Piano-Roll-Arbeitsbereich mit Reihenwechsel und Vollbildmodus
 - Step-Zustände **Active**, **Rest** und **Skip**
 - Probability pro Step
+- bedingte A:B-Trigger pro Step, etwa 1:2 oder 3:4
 - 1–8 Ratchets pro Step
 - temporäre Live-Skips pro Step
 - globaler Live-Skip-Modus im Performance-Betrieb
@@ -151,7 +152,7 @@ Die Oberfläche bleibt unabhängig vom Windows-Hell-/Dunkelmodus im eigenen Dark
 - parallele Automationsspuren und Abschnittsmarker im Composer
 - Import vorhandener MIDI-Dateien
 - VST3-, CLAP- und LV2-Adapter
-- bedingte Trigger wie 1:2, 3:4 oder Fill; weder im Datenmodell noch in der Oberfläche, geplant für v0.11
+- weitere Trigger-Bedingungen wie FILL, 1ST oder PRE; bisher gibt es A:B-Zyklen
 - **Dateidialoge halten die Planung an:** Solange ein Öffnen-, Speichern- oder Exportdialog offen ist, plant der Sequencer nichts. Danach läuft die Zeit nahtlos weiter; Noten, die währenddessen fällig gewesen wären, werden verworfen statt nachgeholt.
 
 ## Download und Start
@@ -190,6 +191,14 @@ Skip ist damit mehr als eine Pause. Werden einzelne Steps deaktiviert, entstehen
 ### Probability
 
 Jeder Step besitzt eine Triggerwahrscheinlichkeit. Der Ablauf bleibt reproduzierbar genug für Tests, klingt aber musikalisch variabel. Probability ist seit Beginn Teil des Konzepts und kein später angeklebter Würfelknopf.
+
+### Bedingte Trigger (A:B)
+
+Ein Step kann zusätzlich eine Bedingung „A:B“ tragen: Er spielt dann nur im A-ten von je B Durchläufen seiner Kette. 1:2 klingt in jedem ersten von zwei Durchläufen, 2:2 in jedem zweiten, 3:4 nur im dritten von vier. B reicht von 2 bis 8. So entstehen Figuren, die sich erst über mehrere Takte vollständig zeigen, ohne dass dafür ein zweites Pattern nötig ist.
+
+Ein Durchlauf dauert so viele Steps, wie die Kette gerade spielbare Steps hat. Eine 13er-Kette mit drei Skips beginnt also nach 13 Steps ihren nächsten Durchlauf, nicht erst nach 16. Gezählt wird ab dem Start der Wiedergabe; ein Composer-Clip mit **NEUSTART** beginnt wieder bei Durchlauf 1. Probability und Bedingung müssen beide zustimmen, damit ein Step erklingt. Live-Wiedergabe und MIDI-Export zählen identisch.
+
+Im Inspector schaltet **IMMER** / **A:B** die Bedingung, zwei Regler wählen B und A. In der Matrix zeigt der Step sein Kürzel, etwa `1:2`.
 
 ### Ratchets
 
@@ -475,7 +484,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | MIDI-Clock | Sequencer-Thread mit Vorausplanung ✅ | Clock-Offset und Diagnose | Ableton Link prüfen |
 | Polyphone Steps | ✅ | Notenauswahl innerhalb eines Steps | MPE-Prüfung |
 | Piano-Roll | geteilt/groß/Vollbild, Bereichsauswahl, Kopieren/Einfügen, Transponieren ✅ | Kopieren zwischen Reihen per Drag | Ausdruckswerkzeuge |
-| Probability/Ratchets | ✅ | bedingte Trigger (v0.11) | Modulation |
+| Probability/Ratchets/Bedingungen | A:B-Trigger ✅ | weitere Bedingungen (FILL, 1ST) | Modulation |
 | Live-Arpeggiator | zeitgenau im Sequencer-Thread ✅ | Presets (v0.11) | komplexere Arp-Transformationen |
 | Kreativer Generator | Reihe ✅ | ganze Szene | szenenübergreifende Dramaturgie |
 | Kettenpatterns | ✅ | Szenenverwaltung ausbauen | Song-/Kompositionsmodus |
@@ -587,7 +596,7 @@ Die Tests decken unter anderem Kettenvalidierung, Skip-Zyklen, Laufrichtungen, r
 
 ## Projektdateien und Autosave
 
-Der Projektzustand ist versioniert und wird als JSON serialisiert. Seit `v0.9.4` schreibt K.L.A.U.S. Projektformat 8; neu darin ist die persistente Szenen-Timeline. Ältere Projektdateien werden beim Öffnen automatisch auf den aktuellen Stand ergänzt. Autosaves werden atomisch geschrieben: Eine temporäre Datei wird erst nach erfolgreichem Schreiben aktiviert; vorhandene Daten erhalten währenddessen eine Sicherung.
+Der Projektzustand ist versioniert und wird als JSON serialisiert. Seit v0.11 schreibt K.L.A.U.S. Projektformat 9; neu darin sind die A:B-Bedingungen der Steps. Format 8 brachte die persistente Szenen-Timeline. Ältere Projektdateien werden beim Öffnen automatisch auf den aktuellen Stand ergänzt. Autosaves werden atomisch geschrieben: Eine temporäre Datei wird erst nach erfolgreichem Schreiben aktiviert; vorhandene Daten erhalten währenddessen eine Sicherung.
 
 Standardpfad unter Windows:
 

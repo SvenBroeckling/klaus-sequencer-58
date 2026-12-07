@@ -3,6 +3,10 @@
 ## Unveröffentlicht – auf dem Weg zu 0.11
 
 - Oberfläche aus der 4.200 Zeilen langen `src/app.rs` in 14 Module unter `src/app/` aufgeteilt, eins pro Panel bzw. Aufgabe; Code und Verhalten unverändert
+- bedingte A:B-Trigger pro Step (B von 2 bis 8): Der Step spielt nur im A-ten von je B Durchläufen seiner Kette; wirkt gleich in Live-Wiedergabe und MIDI-Export
+- Inspector mit **IMMER** / **A:B** und Reglern für A und B; die Matrix zeigt das Kürzel des Steps
+- Projektformat 9; ältere Projekte laden ohne Bedingungen
+- korrigiert: Die Live-Engine zählte Durchläufe für Probability über die volle Kettenlänge, der Export über die spielbaren Steps. Bei Ketten mit Skips würfelte Probability live dadurch anders als im Export. Beide zählen jetzt die spielbaren Steps
 - Piano-Roll: Stepnummern-Zeile für Einzel- und Bereichsauswahl (Umschalttaste oder Touch-Knopf **BEREICH**)
 - Kopieren, Ausschneiden, Einfügen und Leeren ganzer Steps samt Noten, Probability, Ratchets und Bedingungen; per Knopf oder Strg+C/X/V und Entf
 - Transponieren der Auswahl um −12, −1, +1 und +12 Halbtöne in Melodiereihen; nichts wird aus dem MIDI-Bereich geschoben
