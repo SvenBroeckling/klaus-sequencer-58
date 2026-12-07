@@ -102,6 +102,49 @@ mod tests {
     }
 
     #[test]
+    fn ab_conditions_survive_saving_and_format_eight_projects_still_load() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("klaus58-ab-test-{unique}.json"));
+        let mut project = Project::demo();
+        project.lanes[0].steps[2].condition = Some(crate::model::TrigCondition::new(3, 4));
+        save_project_atomic(&project, &path).expect("save project");
+        let restored = load_project(&path).expect("load project");
+        assert_eq!(
+            restored.lanes[0].steps[2].condition,
+            project.lanes[0].steps[2].condition
+        );
+
+        // Format 8 kannte keine Bedingungen: Feld entfernen und laden.
+        let mut value = serde_json::to_value(Project::demo()).expect("serialize project");
+        value["format_version"] = 8.into();
+        fn strip(value: &mut serde_json::Value) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    map.remove("condition");
+                    map.values_mut().for_each(strip);
+                }
+                serde_json::Value::Array(items) => items.iter_mut().for_each(strip),
+                _ => {}
+            }
+        }
+        strip(&mut value);
+        fs::write(&path, serde_json::to_vec(&value).expect("json")).expect("write v8");
+        let legacy = load_project(&path).expect("load format 8");
+        assert_eq!(legacy.format_version, crate::model::PROJECT_FORMAT_VERSION);
+        assert!(
+            legacy
+                .lanes
+                .iter()
+                .flat_map(|lane| &lane.steps)
+                .all(|step| step.condition.is_none())
+        );
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
     fn version_two_projects_receive_all_current_defaults() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)

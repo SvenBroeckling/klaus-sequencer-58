@@ -17,7 +17,7 @@ use crate::model::{
     ArpMode, ClipTransition, Direction, GeneratorRole, LaneGeneratorConfig, LaneKind,
     MidiClockMode, MusicalScale, NoteEvent, PerformanceAction, PerformanceEvent, PerformanceLoop,
     Project, STEPS_PER_LANE, SceneLaunchQuantization, SongClipSource, Step, StepDivision,
-    StepState,
+    StepState, TrigCondition,
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
 use crate::sequencer::{SequencerCore, SequencerThread, SharedCore, lock};
@@ -737,6 +737,48 @@ mod tests {
         assert!(!app.transport.scene_timeline_playback_active);
         assert!(!app.transport.engine.playing);
 
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn inspector_offers_ab_conditions_without_clipping() {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = super::KlausApp::new(&cc);
+        let autosave = std::env::temp_dir().join(format!(
+            "klaus-inspector-ab-test-{}.json",
+            std::process::id()
+        ));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+        app.project.lanes[0].steps[0].condition = Some(crate::model::TrigCondition::new(3, 4));
+        app.selected_lane = 0;
+        app.selected_step = 0;
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(1280.0, 900.0),
+            )),
+            ..Default::default()
+        };
+        for _ in 0..3 {
+            let output = ctx.run(input.clone(), |ctx| app.inspector(ctx));
+            let texts: Vec<String> = output
+                .shapes
+                .iter()
+                .filter_map(|shape| match &shape.shape {
+                    eframe::egui::epaint::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+            assert!(texts.iter().any(|text| text.contains("3:4")), "{texts:?}");
+            assert!(texts.iter().any(|text| text == "IMMER"));
+        }
+        assert_eq!(
+            app.project.lanes[0].steps[0].condition,
+            Some(crate::model::TrigCondition::new(3, 4))
+        );
         drop(app);
         let _ = std::fs::remove_file(autosave);
     }

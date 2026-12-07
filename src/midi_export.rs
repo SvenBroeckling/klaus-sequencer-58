@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use crate::engine::probability_hits;
+use crate::engine::step_fires;
 use crate::model::{
     ClipTransition, Direction, LaneKind, PerformanceAction, Project, STEPS_PER_LANE,
     SongClipSource, StepDivision, StepState,
@@ -188,9 +188,7 @@ fn render_chain(project: &Project, chain_index: usize) -> Result<Vec<u8>, String
                 sequence_position as usize,
             );
             let cycle = sequence_position / playable.len() as u64;
-            if step.state == StepState::Active
-                && probability_hits(58, lane_id, step_index, cycle, step.probability)
-            {
+            if step.state == StepState::Active && step_fires(step, lane_id, step_index, cycle) {
                 let ratchets = u64::from(step.ratchets.clamp(1, 8));
                 let slice = (step_ticks / ratchets).max(1);
                 for ratchet in 0..ratchets {
@@ -376,8 +374,72 @@ mod tests {
     use super::{direction_index, export_song, swung_step_ticks};
     use crate::model::{
         Direction, PerformanceAction, PerformanceEvent, PerformanceLoop, PerformanceTake, Project,
-        SongClipSource, StepDivision,
+        SongClipSource, Step, StepDivision, TrigCondition,
     };
+    /// Liest Tick und Tonhöhe aller Note-Ons aus einer Spur von `render_chain`.
+    fn note_ons(track: &[u8]) -> Vec<(u64, u8)> {
+        let mut notes = Vec::new();
+        let mut index = 0;
+        let mut tick = 0;
+        let read_vlq = |index: &mut usize| {
+            let mut value = 0u64;
+            loop {
+                let byte = track[*index];
+                *index += 1;
+                value = (value << 7) | u64::from(byte & 0x7F);
+                if byte & 0x80 == 0 {
+                    return value;
+                }
+            }
+        };
+        while index < track.len() {
+            tick += read_vlq(&mut index);
+            let status = track[index];
+            if status == 0xFF {
+                index += 2;
+                let length = read_vlq(&mut index) as usize;
+                index += length;
+            } else if matches!(status & 0xF0, 0xC0 | 0xD0) {
+                index += 2;
+            } else {
+                if status & 0xF0 == 0x90 && track[index + 2] > 0 {
+                    notes.push((tick, track[index + 1]));
+                }
+                index += 3;
+            }
+        }
+        notes
+    }
+
+    #[test]
+    fn ab_conditions_are_exported_in_the_same_passes_as_live() {
+        let mut project = Project::demo();
+        for lane in &mut project.lanes {
+            lane.steps = vec![Step::rest(); 16];
+        }
+        project.chains[0].division = StepDivision::Sixteenth;
+        project.chains[0].swing = 0.5;
+        project.chains[0].direction = Direction::Forward;
+        project.lanes[0].steps[0] = Step::active_with_pitch(60);
+        project.lanes[0].steps[0].condition = Some(TrigCondition::new(1, 2));
+        project.lanes[0].steps[8] = Step::active_with_pitch(62);
+        project.sync_all_active_patterns();
+        let scene_id = project.scenes[0].id;
+        let clip = project.add_song_clip(SongClipSource::Scene { scene_id });
+        project.song_clips[clip].bars = 4;
+        project.song_clips[clip].repeats = 1;
+
+        // Ein Durchlauf = 16 Sechzehntel = 1.920 Ticks bei 480 PPQ.
+        let notes = note_ons(&super::render_chain(&project, 0).expect("Spur"));
+        let conditioned: Vec<u64> = notes
+            .iter()
+            .filter(|(_, pitch)| *pitch == 60)
+            .map(|(tick, _)| *tick)
+            .collect();
+        assert_eq!(conditioned, vec![0, 3840]);
+        assert_eq!(notes.iter().filter(|(_, pitch)| *pitch == 62).count(), 4);
+    }
+
     #[test]
     fn exports_type_one_song() {
         let mut project = Project::demo();

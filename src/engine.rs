@@ -27,6 +27,7 @@ pub struct StepTrigger {
     pub chain: usize,
     pub lane: usize,
     pub step: usize,
+    /// Durchlauf der Kette ab Start, gemessen in spielbaren Steps; wie im MIDI-Export.
     pub cycle: u64,
     /// Sekunden nach Beginn des Zeitfensters, das an [`PreviewEngine::update`]
     /// übergeben wurde, zu denen der Step beginnt.
@@ -97,7 +98,7 @@ impl PreviewEngine {
         let mut triggers = Vec::new();
         if self.emit_current_step {
             for (chain_index, runtime) in self.runtimes.iter().enumerate() {
-                if let Some(trigger) = trigger_at(project, chain_index, runtime, 0.0) {
+                if let Some(trigger) = trigger_at(project, chain_index, runtime, live_skips, 0.0) {
                     triggers.push(trigger);
                 }
             }
@@ -126,6 +127,7 @@ impl PreviewEngine {
                         project,
                         chain_index,
                         runtime,
+                        live_skips,
                         (delta_seconds - runtime.elapsed_seconds).max(0.0),
                     )
                 {
@@ -209,6 +211,17 @@ pub fn next_timed_index(steps: &[Step], current: usize) -> usize {
         }
     }
     current.min(steps.len() - 1)
+}
+
+/// Seed der Step-Probability; identisch in Live-Wiedergabe und MIDI-Export.
+pub const PROBABILITY_SEED: u64 = 58;
+
+/// Entscheidet, ob ein aktiver Step in Durchlauf `cycle` erklingt:
+/// Probability und A:B-Bedingung müssen beide zustimmen.
+pub fn step_fires(step: &Step, lane: usize, step_index: usize, cycle: u64) -> bool {
+    step.condition
+        .is_none_or(|condition| condition.fires(cycle))
+        && probability_hits(PROBABILITY_SEED, lane, step_index, cycle, step.probability)
 }
 
 pub fn probability_hits(seed: u64, lane: usize, step: usize, cycle: u64, probability: u8) -> bool {
@@ -319,15 +332,22 @@ fn trigger_at(
     project: &Project,
     chain_index: usize,
     runtime: &ChainRuntime,
+    live_skips: &BTreeSet<(usize, usize)>,
     offset_seconds: f64,
 ) -> Option<StepTrigger> {
     let chain = project.chains.get(chain_index)?;
     let (lane, step) = flat_to_lane_step(chain, runtime.flat_position)?;
+    // Ein Durchlauf dauert so viele Steps, wie gerade spielbar sind. Dieselbe
+    // Zählung nutzt der MIDI-Export, damit Probability und A:B übereinstimmen.
+    let playable = (0..chain.lane_ids.len() * STEPS_PER_LANE)
+        .filter(|position| !position_is_skipped(project, chain, *position, live_skips))
+        .count()
+        .max(1);
     Some(StepTrigger {
         chain: chain_index,
         lane,
         step,
-        cycle: runtime.advances / (chain.lane_ids.len() * STEPS_PER_LANE).max(1) as u64,
+        cycle: runtime.advances / playable as u64,
         offset_seconds,
     })
 }
@@ -441,6 +461,31 @@ mod tests {
                 "Step {index}: {start} statt {expected}"
             );
         }
+    }
+
+    #[test]
+    fn a_pass_lasts_as_many_steps_as_are_playable() {
+        let mut project = Project::demo();
+        project.chains[0].direction = Direction::Forward;
+        project.lanes[0].steps = vec![crate::model::Step::active_with_pitch(60); 16];
+        for skipped in [3, 7, 11] {
+            project.lanes[0].steps[skipped].state = crate::model::StepState::Skip;
+        }
+        let step = division_seconds(project.bpm, project.chains[0].division);
+        let mut engine = PreviewEngine::default();
+        engine.toggle();
+        let mut cycles = Vec::new();
+        for _ in 0..27 {
+            for trigger in engine.update(&project, &BTreeSet::new(), step) {
+                if trigger.chain == 0 {
+                    cycles.push(trigger.cycle);
+                }
+            }
+        }
+        // 13 spielbare Steps: Steps 0 bis 12 gehören zu Durchlauf 0, ab 13 zu 1.
+        assert_eq!(cycles[12], 0);
+        assert_eq!(cycles[13], 1);
+        assert_eq!(cycles[26], 2);
     }
 
     #[test]

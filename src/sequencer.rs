@@ -20,7 +20,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::arpeggiator::{ArpNote, Arpeggiator};
-use crate::engine::{StepTrigger, division_seconds, probability_hits};
+use crate::engine::{StepTrigger, division_seconds, step_fires};
 use crate::midi::{ClockMessage, MidiSender, note_off, note_on};
 use crate::model::{LaneKind, MidiClockMode, Project, StepState};
 use crate::transport::{Transport, TransportOutput};
@@ -31,9 +31,6 @@ pub const LOOKAHEAD: Duration = Duration::from_millis(25);
 pub const TICK: Duration = Duration::from_millis(1);
 /// Noten, die mehr als diese Zeit zu spät wären, werden verworfen statt nachgeholt.
 pub const LATE_TOLERANCE: Duration = Duration::from_millis(5);
-
-/// Seed für die Step-Probability; identisch mit Live-Engine und MIDI-Export.
-const PROBABILITY_SEED: u64 = 58;
 
 /// Gemeinsamer Zustand von Oberfläche und Sequencer-Thread.
 #[derive(Debug)]
@@ -295,7 +292,7 @@ fn push_transport_outputs(
 }
 
 /// Erzeugt Note-On/Off für einen Step: Mute, Solo, Live-Skips, Probability,
-/// Ratchets, Gate und Songtransposition.
+/// A:B-Bedingung, Ratchets, Gate und Songtransposition.
 fn push_step(
     project: &Project,
     transport: &Transport,
@@ -319,13 +316,7 @@ fn push_step(
     if step.state != StepState::Active || step.notes.is_empty() {
         return;
     }
-    if !probability_hits(
-        PROBABILITY_SEED,
-        trigger.lane,
-        trigger.step,
-        trigger.cycle,
-        step.probability,
-    ) {
+    if !step_fires(step, trigger.lane, trigger.step, trigger.cycle) {
         return;
     }
     let Some(chain) = project.chains.get(trigger.chain) else {
@@ -778,6 +769,40 @@ mod tests {
         super::receive_clock(&mut core, clock(0xFA, Instant::now()), &mut planned);
         assert!(!core.transport.engine.playing);
         assert!(core.clock_status.is_none());
+    }
+
+    #[test]
+    fn ab_condition_plays_only_in_its_pass() {
+        let mut core = core(MidiClockMode::Internal);
+        core.project.lanes[0].steps = vec![Step::rest(); 16];
+        core.project.lanes[0].steps[0] = Step::active_with_pitch(60);
+        core.project.lanes[0].steps[0].condition = Some(crate::model::TrigCondition::new(1, 2));
+        core.project.lanes[0].steps[8] = Step::active_with_pitch(62);
+        start(&mut core);
+        let t0 = Instant::now();
+        let planned = run(&mut core, t0, 8.1);
+
+        // Ein Durchlauf dauert 16 × 125 ms = 2 s.
+        let ons: Vec<(f64, u8)> = planned
+            .iter()
+            .filter_map(|item| match item {
+                PlannedMidi::Message { at, data, .. } if data[0] & 0xF0 == 0x90 => {
+                    Some((seconds_since(t0, *at), data[1]))
+                }
+                _ => None,
+            })
+            .collect();
+        let conditioned: Vec<f64> = ons
+            .iter()
+            .filter(|(_, p)| *p == 60)
+            .map(|(t, _)| *t)
+            .collect();
+        let always = ons.iter().filter(|(_, pitch)| *pitch == 62).count();
+        assert_eq!(conditioned.len(), 3, "{conditioned:?}");
+        for (time, expected) in conditioned.iter().zip([0.0, 4.0, 8.0]) {
+            assert!((time - expected).abs() < 1e-6, "{time} statt {expected}");
+        }
+        assert_eq!(always, 4);
     }
 
     #[test]

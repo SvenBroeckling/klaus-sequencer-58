@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 pub const LANE_COUNT: usize = 8;
 pub const STEPS_PER_LANE: usize = 16;
-pub const PROJECT_FORMAT_VERSION: u32 = 8;
+pub const PROJECT_FORMAT_VERSION: u32 = 9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LaneKind {
@@ -266,12 +266,51 @@ impl NoteEvent {
     }
 }
 
+/// Bedingter Trigger „A:B“: Der Step spielt nur im A-ten von je B Durchläufen
+/// seiner Kette, etwa 1:2 in jedem ersten von zwei oder 3:4 im dritten von vier.
+///
+/// Ein Durchlauf umfasst so viele Steps, wie die Kette gerade spielbare Steps
+/// hat; Skips verkürzen ihn also. Gezählt wird ab dem Start der Wiedergabe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrigCondition {
+    pub a: u8,
+    pub b: u8,
+}
+
+impl TrigCondition {
+    pub const MIN_CYCLE: u8 = 2;
+    pub const MAX_CYCLE: u8 = 8;
+
+    /// Erzeugt eine gültige Bedingung; Werte außerhalb werden begrenzt.
+    pub fn new(a: u8, b: u8) -> Self {
+        let b = b.clamp(Self::MIN_CYCLE, Self::MAX_CYCLE);
+        Self {
+            a: a.clamp(1, b),
+            b,
+        }
+    }
+
+    /// Spielt der Step im Durchlauf `pass` (ab 0 gezählt)?
+    pub fn fires(self, pass: u64) -> bool {
+        let valid = Self::new(self.a, self.b);
+        pass % u64::from(valid.b) == u64::from(valid.a - 1)
+    }
+
+    pub fn label(self) -> String {
+        let valid = Self::new(self.a, self.b);
+        format!("{}:{}", valid.a, valid.b)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Step {
     pub state: StepState,
     pub notes: Vec<NoteEvent>,
     pub probability: u8,
     pub ratchets: u8,
+    /// Optionale A:B-Bedingung; fehlt in Projekten vor Format 9.
+    #[serde(default)]
+    pub condition: Option<TrigCondition>,
 }
 
 impl Step {
@@ -281,6 +320,7 @@ impl Step {
             notes: Vec::new(),
             probability: 100,
             ratchets: 1,
+            condition: None,
         }
     }
 
@@ -290,6 +330,7 @@ impl Step {
             notes: vec![NoteEvent::new(pitch)],
             probability: 100,
             ratchets: 1,
+            condition: None,
         }
     }
 
