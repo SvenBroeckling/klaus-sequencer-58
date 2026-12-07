@@ -81,6 +81,38 @@ impl KlausApp {
         };
         let cell_width =
             ((ui.available_width() - 72.0) / STEPS_PER_LANE as f32 - 3.0).clamp(22.0, 44.0);
+        let selection = self.step_selection();
+        self.piano_roll_toolbar(ui, lane_kind, selection);
+        ui.horizontal(|ui| {
+            ui.add_sized(
+                [62.0, 28.0],
+                egui::Label::new(RichText::new("AUSWAHL").color(theme::MUTED).size(9.0)),
+            );
+            let extend_by_modifier = ui.input(|input| input.modifiers.shift);
+            for step_index in 0..STEPS_PER_LANE {
+                let in_selection = selection.contains(step_index);
+                let response = ui.add_sized(
+                    [cell_width, 28.0],
+                    egui::Button::new(
+                        RichText::new(format!("{}", step_index + 1))
+                            .size(10.0)
+                            .color(if in_selection {
+                                Color32::BLACK
+                            } else {
+                                theme::MUTED
+                            }),
+                    )
+                    .fill(if in_selection {
+                        theme::ACID
+                    } else {
+                        Color32::from_rgb(20, 27, 30)
+                    }),
+                );
+                if response.clicked() {
+                    self.select_step(step_index, self.range_select || extend_by_modifier);
+                }
+            }
+        });
         let rows = egui::ScrollArea::vertical()
             .id_salt(scroll_id)
             .auto_shrink([false, false])
@@ -99,7 +131,7 @@ impl KlausApp {
                                 .notes
                                 .iter()
                                 .any(|note| note.pitch == pitch);
-                            let selected = step_index == self.selected_step;
+                            let selected = selection.contains(step_index);
                             let fill = if has_note {
                                 theme::lane_color(self.selected_lane)
                             } else if selected {
@@ -116,7 +148,8 @@ impl KlausApp {
                                 }),
                             );
                             if response.clicked() {
-                                self.selected_step = step_index;
+                                let extend = ui.input(|input| input.modifiers.shift);
+                                self.select_step(step_index, extend);
                                 self.project.lanes[self.selected_lane].steps[step_index]
                                     .toggle_note(pitch);
                             }
@@ -125,6 +158,159 @@ impl KlausApp {
                 }
             });
         rows.inner_rect.height()
+    }
+
+    /// Aktuelle Auswahl der gewählten Reihe: vom Anker bis zum gewählten Step.
+    pub(super) fn step_selection(&self) -> StepRange {
+        match self.selection_anchor {
+            Some(anchor) => StepRange::between(anchor, self.selected_step),
+            None => StepRange::single(self.selected_step),
+        }
+    }
+
+    /// Wählt einen Step; mit `extend` wächst die Auswahl vom bisherigen Anker aus.
+    pub(super) fn select_step(&mut self, step_index: usize, extend: bool) {
+        if extend {
+            if self.selection_anchor.is_none() {
+                self.selection_anchor = Some(self.selected_step);
+            }
+        } else {
+            self.selection_anchor = None;
+        }
+        self.selected_step = step_index.min(STEPS_PER_LANE - 1);
+    }
+
+    fn piano_roll_toolbar(&mut self, ui: &mut egui::Ui, lane_kind: LaneKind, selection: StepRange) {
+        let has_clipboard = self.step_clipboard.is_some();
+        ui.horizontal_wrapped(|ui| {
+            if touch_choice(ui, self.range_select, "BEREICH").clicked() {
+                self.range_select = !self.range_select;
+            }
+            ui.label(RichText::new(selection.label()).color(theme::ACID).strong());
+            let button = |ui: &mut egui::Ui, label: &str, enabled: bool| {
+                ui.add_enabled(
+                    enabled,
+                    egui::Button::new(RichText::new(label).size(11.0))
+                        .min_size(egui::vec2(0.0, 32.0)),
+                )
+                .clicked()
+            };
+            if button(ui, "KOPIEREN", true) {
+                self.copy_step_selection();
+            }
+            if button(ui, "AUSSCHNEIDEN", true) {
+                self.cut_step_selection();
+            }
+            if button(ui, "EINFÜGEN", has_clipboard) {
+                self.paste_steps();
+            }
+            if button(ui, "LEEREN", true) {
+                self.clear_step_selection();
+            }
+            if lane_kind == LaneKind::Melody {
+                for (label, semitones) in [("-12", -12), ("-1", -1), ("+1", 1), ("+12", 12)] {
+                    if button(ui, label, true) {
+                        self.transpose_step_selection(semitones);
+                    }
+                }
+            }
+            if !self.piano_roll_status.is_empty() {
+                ui.label(
+                    RichText::new(&self.piano_roll_status)
+                        .color(theme::MUTED)
+                        .size(10.0),
+                );
+            }
+        });
+    }
+
+    pub(super) fn copy_step_selection(&mut self) -> Option<StepClipboard> {
+        let selection = self.step_selection();
+        let lane = &self.project.lanes[self.selected_lane];
+        let clipboard = step_edit::copy(&lane.steps, selection, lane.kind);
+        self.piano_roll_status = format!("{} KOPIERT", selection.label());
+        self.step_clipboard = Some(clipboard.clone());
+        Some(clipboard)
+    }
+
+    pub(super) fn cut_step_selection(&mut self) {
+        let selection = self.step_selection();
+        self.copy_step_selection();
+        step_edit::clear(&mut self.project.lanes[self.selected_lane].steps, selection);
+        self.piano_roll_status = format!("{} AUSGESCHNITTEN", selection.label());
+    }
+
+    pub(super) fn paste_steps(&mut self) {
+        let Some(clipboard) = self.step_clipboard.clone() else {
+            self.piano_roll_status = "ZWISCHENABLAGE LEER".to_owned();
+            return;
+        };
+        let at = self.step_selection().start;
+        let lane = &mut self.project.lanes[self.selected_lane];
+        match step_edit::paste(&mut lane.steps, at, &clipboard, lane.kind) {
+            Ok(range) => {
+                self.selection_anchor = Some(range.start);
+                self.selected_step = range.end;
+                self.piano_roll_status = format!("{} EINGEFÜGT", range.label());
+            }
+            Err(error) => self.piano_roll_status = error,
+        }
+    }
+
+    pub(super) fn clear_step_selection(&mut self) {
+        let selection = self.step_selection();
+        step_edit::clear(&mut self.project.lanes[self.selected_lane].steps, selection);
+        self.piano_roll_status = format!("{} GELEERT", selection.label());
+    }
+
+    pub(super) fn transpose_step_selection(&mut self, semitones: i16) {
+        let selection = self.step_selection();
+        match step_edit::transpose(
+            &mut self.project.lanes[self.selected_lane].steps,
+            selection,
+            semitones,
+        ) {
+            Ok(()) => {
+                self.piano_roll_status = format!("{} {semitones:+} HALBTÖNE", selection.label())
+            }
+            Err(error) => self.piano_roll_status = error,
+        }
+    }
+
+    /// Strg+C, Strg+X, Strg+V und Entf für die Step-Auswahl, solange kein
+    /// Textfeld die Tastatur braucht.
+    pub(super) fn handle_step_shortcuts(&mut self, ctx: &egui::Context) {
+        if ctx.wants_keyboard_input() {
+            return;
+        }
+        let (copy, cut, paste, delete) = ctx.input(|input| {
+            let mut flags = (false, false, false, input.key_pressed(egui::Key::Delete));
+            for event in &input.events {
+                match event {
+                    egui::Event::Copy => flags.0 = true,
+                    egui::Event::Cut => flags.1 = true,
+                    egui::Event::Paste(_) => flags.2 = true,
+                    _ => {}
+                }
+            }
+            flags
+        });
+        if copy || cut {
+            // egui meldet Strg+V nur, wenn die Systemzwischenablage Text enthält.
+            ctx.copy_text(format!("K.L.A.U.S. {}", self.step_selection().label()));
+        }
+        if copy {
+            self.copy_step_selection();
+        }
+        if cut {
+            self.cut_step_selection();
+        }
+        if paste && self.step_clipboard.is_some() {
+            self.paste_steps();
+        }
+        if delete {
+            self.clear_step_selection();
+        }
     }
 
     pub(super) fn piano_roll_window(&mut self, ctx: &egui::Context) -> Option<f32> {

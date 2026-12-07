@@ -7,6 +7,10 @@
 - Inspector mit **IMMER** / **A:B** und Reglern für A und B; die Matrix zeigt das Kürzel des Steps
 - Projektformat 9; ältere Projekte laden ohne Bedingungen
 - korrigiert: Die Live-Engine zählte Durchläufe für Probability über die volle Kettenlänge, der Export über die spielbaren Steps. Bei Ketten mit Skips würfelte Probability live dadurch anders als im Export. Beide zählen jetzt die spielbaren Steps
+- Piano-Roll: Stepnummern-Zeile für Einzel- und Bereichsauswahl (Umschalttaste oder Touch-Knopf **BEREICH**)
+- Kopieren, Ausschneiden, Einfügen und Leeren ganzer Steps samt Noten, Probability, Ratchets und Bedingungen; per Knopf oder Strg+C/X/V und Entf
+- Transponieren der Auswahl um −12, −1, +1 und +12 Halbtöne in Melodiereihen; nichts wird aus dem MIDI-Bereich geschoben
+- Piano-Roll startet 80 px höher, damit trotz neuer Werkzeugzeile mindestens vier Notenzeilen sichtbar bleiben
 
 ## 0.10.0 – Klaus bekommt ein eigenes Uhrwerk
 

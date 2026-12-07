@@ -21,6 +21,7 @@ use crate::model::{
 };
 use crate::persistence::{default_autosave_path, load_project, save_project_atomic};
 use crate::sequencer::{SequencerCore, SequencerThread, SharedCore, lock};
+use crate::step_edit::{self, StepClipboard, StepRange};
 use crate::theme;
 use crate::transport::{Transport, TransportOutput};
 
@@ -39,7 +40,7 @@ mod toolbar;
 mod transport_actions;
 
 const PIANO_ROLL_MIN_HEIGHT: f32 = 150.0;
-const PIANO_ROLL_DEFAULT_HEIGHT: f32 = 320.0;
+const PIANO_ROLL_DEFAULT_HEIGHT: f32 = 400.0;
 const MATRIX_MIN_HEIGHT: f32 = 160.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +123,12 @@ pub struct KlausApp {
     piano_roll_window_open: bool,
     piano_roll_fullscreen: bool,
     piano_roll_restore_rect: Option<egui::Rect>,
+    /// Anker einer Mehrfachauswahl; `None` heißt: nur der gewählte Step.
+    selection_anchor: Option<usize>,
+    /// Touch-Modus: Tipps auf die Stepnummern erweitern die Auswahl.
+    range_select: bool,
+    step_clipboard: Option<StepClipboard>,
+    piano_roll_status: String,
     selected_song_clip: Option<usize>,
 }
 
@@ -321,6 +328,10 @@ impl KlausApp {
             piano_roll_window_open: false,
             piano_roll_fullscreen: false,
             piano_roll_restore_rect: None,
+            selection_anchor: None,
+            range_select: false,
+            step_clipboard: None,
+            piano_roll_status: String::new(),
             selected_song_clip: composer_capture.then_some(1),
         }
     }
@@ -412,6 +423,7 @@ impl KlausApp {
         if redo {
             self.redo();
         }
+        self.handle_step_shortcuts(ctx);
         self.capture_history_change();
         self.autosave_if_needed();
         if self.project.midi_clock_mode == MidiClockMode::Follower {
@@ -609,7 +621,7 @@ mod tests {
             default_size = app.piano_roll(ctx);
         });
 
-        let requested_height = 480.0;
+        let requested_height = 560.0;
         let mut resized_size = (0.0, 0.0);
         let _ = ctx.run(input, |ctx| {
             app.top_bar(ctx);
@@ -737,6 +749,120 @@ mod tests {
         assert!(!app.transport.scene_timeline_playback_active);
         assert!(!app.transport.engine.playing);
 
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    fn test_app(name: &str) -> (eframe::egui::Context, super::KlausApp, std::path::PathBuf) {
+        let ctx = eframe::egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = super::KlausApp::new(&cc);
+        let autosave =
+            std::env::temp_dir().join(format!("klaus-{name}-test-{}.json", std::process::id()));
+        app.autosave_path = autosave.clone();
+        app.project = crate::model::Project::demo();
+        (ctx, app, autosave)
+    }
+
+    #[test]
+    fn keyboard_copy_and_paste_duplicate_a_step_range() {
+        let (ctx, mut app, autosave) = test_app("step-clipboard");
+        app.selected_lane = 0;
+        app.project.lanes[0].steps = (0..16)
+            .map(|index| crate::model::Step::active_with_pitch(48 + index as u8))
+            .collect();
+
+        // Steps 2–4 per Tipp und Umschalt-Tipp auswählen, dann Strg+C.
+        app.select_step(1, false);
+        app.select_step(3, true);
+        assert_eq!(
+            app.step_selection(),
+            crate::step_edit::StepRange::between(1, 3)
+        );
+        let press = |events: Vec<eframe::egui::Event>| eframe::egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(press(vec![eframe::egui::Event::Copy]), |ctx| {
+            app.handle_step_shortcuts(ctx);
+        });
+        assert_eq!(app.step_clipboard.as_ref().map(|c| c.steps.len()), Some(3));
+
+        // An Step 11 einfügen; egui meldet Strg+V als Paste-Event mit Text.
+        app.select_step(10, false);
+        let _ = ctx.run(
+            press(vec![eframe::egui::Event::Paste("K.L.A.U.S.".to_owned())]),
+            |ctx| app.handle_step_shortcuts(ctx),
+        );
+        let pitches: Vec<u8> = app.project.lanes[0].steps[10..13]
+            .iter()
+            .map(|step| step.notes[0].pitch)
+            .collect();
+        assert_eq!(pitches, vec![49, 50, 51]);
+        assert_eq!(
+            app.step_selection(),
+            crate::step_edit::StepRange::between(10, 12)
+        );
+
+        // Entf leert die eingefügte Auswahl wieder.
+        let delete = eframe::egui::Event::Key {
+            key: eframe::egui::Key::Delete,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: eframe::egui::Modifiers::NONE,
+        };
+        let _ = ctx.run(press(vec![delete]), |ctx| app.handle_step_shortcuts(ctx));
+        assert!(
+            app.project.lanes[0].steps[10..13]
+                .iter()
+                .all(|step| step.notes.is_empty())
+        );
+
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
+    }
+
+    #[test]
+    fn piano_roll_toolbar_stays_visible_on_narrow_windows() {
+        let (ctx, mut app, autosave) = test_app("piano-toolbar");
+        app.selected_lane = 0;
+        let width = 1024.0;
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(width, 900.0),
+            )),
+            ..Default::default()
+        };
+        for _ in 0..3 {
+            let output = ctx.run(input.clone(), |ctx| {
+                app.inspector(ctx);
+                app.piano_roll(ctx);
+            });
+            for label in ["BEREICH", "KOPIEREN", "EINFÜGEN", "LEEREN", "+12"] {
+                let shape = output
+                    .shapes
+                    .iter()
+                    .find_map(|shape| match &shape.shape {
+                        eframe::egui::epaint::Shape::Text(text) if text.galley.text() == label => {
+                            Some((text.pos, text.galley.size(), shape.clip_rect))
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("{label} fehlt"));
+                let (pos, size, clip) = shape;
+                let rect = eframe::egui::Rect::from_min_size(pos, size);
+                assert!(
+                    rect.right() <= width,
+                    "{label} ragt aus dem Fenster: {rect:?}"
+                );
+                assert!(
+                    clip.expand(0.5).contains_rect(rect),
+                    "{label} abgeschnitten"
+                );
+            }
+        }
         drop(app);
         let _ = std::fs::remove_file(autosave);
     }

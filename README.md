@@ -403,6 +403,12 @@ Auch Drum-Reihen besitzen ein Piano-Roll. Externe Drumcomputer lassen sich dadur
 
 Die kompakte geteilte Ansicht lässt sich mit **GROSS ÖFFNEN** in einen frei skalierbaren Arbeitsbereich überführen. Dort kann direkt zwischen allen acht Reihen gewechselt werden. **VOLLBILD** nutzt die gesamte App-Fläche; **FENSTER** stellt anschließend die vorherige Größe wieder her. Beide Ansichten bearbeiten dasselbe Notenraster und unterstützen Touch, Mausklick und vertikales Scrollen.
 
+### Auswahl, Kopieren und Einfügen
+
+Über dem Notenraster liegt eine Zeile mit den Stepnummern. Ein Tipp wählt einen Step; mit gedrückter Umschalttaste oder bei aktivem **BEREICH** erweitert der nächste Tipp die Auswahl zu einem zusammenhängenden Bereich. **BEREICH** ist für Touch gedacht, wo es keine Umschalttaste gibt.
+
+Für die Auswahl stehen **KOPIEREN**, **AUSSCHNEIDEN**, **EINFÜGEN** und **LEEREN** bereit, in Melodiereihen außerdem Transponieren um −12, −1, +1 und +12 Halbtöne. Kopiert werden ganze Steps mit allen Noten, Status, Probability, Ratchets und Bedingungen. Eingefügt wird ab dem ersten gewählten Step und überschreibend; was über Step 16 hinausragen würde, entfällt. Drum- und Melodie-Steps lassen sich nicht ineinander einfügen, und eine Transposition, die eine Note aus dem MIDI-Bereich schieben würde, unterbleibt ganz. Mit der Tastatur geht das per Strg+C, Strg+X, Strg+V und Entf. Alles lässt sich wie gewohnt rückgängig machen.
+
 ## Klaus-Lore
 
 ### Wer ist Klaus?
@@ -476,8 +482,8 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | MIDI In/Out | ✅ | stabilere Geräteprofile | erweiterte Routing-Matrix |
 | Bank/Program Change | ✅ | benannte Geräteprofile | gerätespezifische Patch-Bibliotheken |
 | MIDI-Clock | Sequencer-Thread mit Vorausplanung ✅ | Clock-Offset und Diagnose | Ableton Link prüfen |
-| Polyphone Steps | ✅ | komfortablere Auswahl | MPE-Prüfung |
-| Piano-Roll | geteilt/groß/Vollbild ✅ | komfortablere Auswahl | Ausdruckswerkzeuge |
+| Polyphone Steps | ✅ | Notenauswahl innerhalb eines Steps | MPE-Prüfung |
+| Piano-Roll | geteilt/groß/Vollbild, Bereichsauswahl, Kopieren/Einfügen, Transponieren ✅ | Kopieren zwischen Reihen per Drag | Ausdruckswerkzeuge |
 | Probability/Ratchets/Bedingungen | A:B-Trigger ✅ | weitere Bedingungen (FILL, 1ST) | Modulation |
 | Live-Arpeggiator | zeitgenau im Sequencer-Thread ✅ | Presets (v0.11) | komplexere Arp-Transformationen |
 | Kreativer Generator | Reihe ✅ | ganze Szene | szenenübergreifende Dramaturgie |
