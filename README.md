@@ -551,7 +551,8 @@ Die verbindlichen visuellen Referenzen sind [`assets/klaussequencer58-character-
 | **v0.11** ✅ | Klaus würfelt mit Bedingungen | Bedingte Trigger als A:B-Zyklen (z. B. 1:2, 3:4) in Datenmodell (Projektformat 9 mit Migration), Oberfläche, Engine und Export; Mehrfachauswahl, Kopieren und Einfügen im Piano-Roll; Arp-Presets; benannte Geräteprofile; Aufteilung der Oberfläche in eigene UI-Module |
 | **v0.12** ✅ | Klaus zeichnet Kurven | Abschnittsmarker und Zoom im Composer; Kopieren und Einfügen von Takes; CC-Automationsspuren für Wiedergabe und Export |
 | **v0.13** ✅ | Klaus liest fremde Partituren | MIDI-Import in Patterns; Exportvarianten (Spur pro Reihe, Type 0); Generator für ganze Szenen |
-| **v1.0** | Klaus geht auf Tour | Installer; Projektbrowser; Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
+| **v1.0** | Klaus geht auf Tour | Installer; Projektbrowser |
+| **v1.1** | Klaus bekommt Fingerspitzengefühl | Touch-Gesten; Test auf Convertibles bei 125, 150 und 200 % Skalierung |
 | danach | Klaus lernt Hosts kennen | Plug-in-Adapter, beginnend mit CLAP; VST3 und LV2 folgen. Setzt den Timing-Umbau aus v0.10 voraus, weil im Plug-in der Host die Uhr führt |
 
 Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verlässliches Timing, danach neue Funktionen.
@@ -578,7 +579,7 @@ Die Reihenfolge ist bewusst gewählt: Ein Live-Instrument braucht zuerst verläs
 | MIDI-Export/-Import | Type 1 je Kette oder Reihe, Type 0, Import als Szene ✅ | Import langer Dateien über mehrere Szenen | Export einzelner Abschnitte |
 | Projektdateien/Undo | ✅ | Projektbrowser | Versionierung |
 | Plug-ins | Engine, Transport und Timing ohne UI-Abhängigkeit | Host-Clock als Zeitquelle vorbereiten | CLAP, danach VST3 und LV2 |
-| Touch | grundlegend | Gesten und Skalierung | optimierte Tablet-Layouts |
+| Touch | grundlegend | Gesten und Skalierung (v1.1) | optimierte Tablet-Layouts |
 
 Die Roadmap ist eine Richtung, kein Dogma. Musikalisch sinnvolle Rückmeldungen dürfen sie verändern. Software ist schließlich ein sozialer Prozess – nur mit mehr Semikolons.
 

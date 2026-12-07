@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 - Releases bleiben bewusst ohne Codesignierung; die Codesignierung ist aus dem v1.0-Fahrplan gestrichen
+- Fahrplan: Touch-Gesten und Skalierungstests als eigenes Paket v1.1 „Klaus bekommt Fingerspitzengefühl“ nach v1.0; v1.0 umfasst Installer und Projektbrowser
 - stattdessen erzeugt der Publish-Job eine Build-Attestation von GitHub für die EXE; prüfbar mit `gh attestation verify`
 - README: neuer Abschnitt „Unsigniert, aber nachprüfbar“ mit SmartScreen-Hinweis, Prüfsumme und Attestation
 
