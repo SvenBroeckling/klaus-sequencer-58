@@ -1,23 +1,42 @@
 # Changelog
 
-## Unveröffentlicht
+## 1.0.0 – Klaus geht auf Tour (Dezember 2026)
 
-- **Installer** (Inno Setup): installiert pro Benutzer ohne Adminrechte, Startmenü, optionale Desktop-Verknüpfung, Dateizuordnung für `.klaus58`, Beispielprojekte nach `Dokumente\KLAUS Sequencer 58\Beispiele`; Updates überschreiben die vorhandene Installation, die Deinstallation lässt Projekte und Beispiele stehen
+Die erste Version, die sich wie ein fertiges Programm installieren lässt. Musikalisch ist alles aus 0.13 an Bord; neu ist alles drumherum.
+
+### Installer
+
+- **Installer** (Inno Setup, deutsch und englisch): installiert pro Benutzer ohne Adminrechte nach `%LOCALAPPDATA%\Programs\KLAUS Sequencer 58`, Startmenü, optionale Desktop-Verknüpfung
+- Dateizuordnung für `.klaus58`: Doppelklick auf ein Projekt öffnet es
+- drei Beispielprojekte nach `Dokumente\KLAUS Sequencer 58\Beispiele`: „Night Drive“, „Kosmische Kadenz“ und „Pendel in A-Moll“; sie werden nie überschrieben und bei der Deinstallation nicht gelöscht
+- Updates installieren über die vorhandene Version; die Deinstallation lässt Projekte, Beispiele und Autosave stehen
 - die portable EXE bleibt zusätzlich im Release
-- Projektdateien heißen jetzt `Name.klaus58`, weil Windows nur die letzte Endung zuordnet; ältere `.klaus58.json`-Projekte öffnen weiterhin
-- Programmsymbol: die orangefarbene 58-Plakette, eingebettet in EXE, Fenster und Installer
-- drei Beispielprojekte aus Code erzeugt („Night Drive“, „Kosmische Kadenz“, „Pendel in A-Moll“); ein Test hält sie mit Format und Generatoren in Einklang
-- CI baut den Installer bei jedem Lauf; der Release-Job veröffentlicht Installer und EXE mit Prüfsummen und Attestation und prüft, dass Tag und Version zusammenpassen
-- **Projektbrowser** (PROJEKTE in der Projektleiste, ersetzt ÖFFNEN): Zuletzt-Liste mit zwölf Einträgen, Projektordner mit Karten für Titel, Tempo, Szenen, Clips und Alter, NEUES PROJEKT und DATEI ÖFFNEN
+- Programmsymbol: die orangefarbene 58-Plakette in EXE, Fenster, Taskleiste und Installer
+
+### Projektbrowser
+
+- **PROJEKTE** in der Projektleiste (ersetzt ÖFFNEN): Zuletzt-Liste mit zwölf Einträgen, Projektordner mit Karten für Titel, Tempo, Szenen, Clips und Alter, NEUES PROJEKT und DATEI ÖFFNEN
 - erscheint auf Wunsch beim Start statt des Infofensters; „BEIM START ZEIGEN“ lässt sich abschalten
-- Projektordner standardmäßig `Dokumente\KLAUS Sequencer 58` (auch umgeleitet nach OneDrive), änderbar; SPEICHERN UNTER schlägt ihn samt Dateinamen aus dem Titel vor
+- Projektordner standardmäßig `Dokumente\KLAUS Sequencer 58` (auch nach OneDrive umgeleitet), änderbar; SPEICHERN UNTER schlägt ihn samt Dateinamen aus dem Titel vor
 - Nachfrage bei ungesicherten Änderungen vor dem Öffnen oder Neuanlegen: speichern, verwerfen oder abbrechen
-- eine Projektdatei als Startargument wird direkt geöffnet (Vorbereitung für die Dateizuordnung des Installers)
+- eine Projektdatei als Startargument wird direkt geöffnet
 - neue Datei `settings.klaus58.json` neben dem Autosave für Zuletzt-Liste, Projektordner und Startoption
-- Releases bleiben bewusst ohne Codesignierung; die Codesignierung ist aus dem v1.0-Fahrplan gestrichen
-- Fahrplan: Touch-Gesten und Skalierungstests als eigenes Paket v1.1 „Klaus bekommt Fingerspitzengefühl“ nach v1.0; v1.0 umfasst Installer und Projektbrowser
-- stattdessen erzeugt der Publish-Job eine Build-Attestation von GitHub für die EXE; prüfbar mit `gh attestation verify`
-- README: neuer Abschnitt „Unsigniert, aber nachprüfbar“ mit SmartScreen-Hinweis, Prüfsumme und Attestation
+
+### Projektdateien
+
+- Projekte heißen jetzt `Name.klaus58`, weil Windows Dateien nur nach der letzten Endung zuordnet; ältere `.klaus58.json`-Projekte öffnen weiterhin und erscheinen im Browser
+- Projektformat unverändert (9)
+
+### Releases und Vertrauen
+
+- Releases bleiben bewusst ohne Codesignierung; die Codesignierung ist aus dem Fahrplan gestrichen
+- stattdessen erzeugt der Release-Job eine Build-Attestation von GitHub für Installer und EXE, prüfbar mit `gh attestation verify`, dazu SHA-256-Prüfsummen in jeder Release-Info
+- Releases entstehen vollständig in der CI aus Tag und `release-notes/`; der Job prüft, dass Tag und Version zusammenpassen
+- README: Abschnitt „Unsigniert, aber nachprüfbar“ mit SmartScreen-Hinweis
+
+### Fahrplan
+
+- Touch-Gesten und Skalierungstests sind ein eigenes Paket: v1.1 „Klaus bekommt Fingerspitzengefühl“
 
 ## 0.13.0 – Klaus liest fremde Partituren (7. Dezember 2026)
 

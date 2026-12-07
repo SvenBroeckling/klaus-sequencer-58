@@ -8,16 +8,17 @@ Ein touchorientierter, polyphoner MIDI-Stepsequencer für Windows – gebaut in 
 > „Warum nur einen? Alle brauchen zwei 303s.“  
 > — Klaus, vermutlich während einer völlig sachlichen Budgetbesprechung
 
-[![Version](https://img.shields.io/badge/version-0.13.0-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-orange)](https://github.com/kolkrabeofdoom/klaus-sequencer-58/releases)
 [![Rust](https://img.shields.io/badge/Rust-1.89%2B-cyan)](https://www.rust-lang.org/)
 [![Plattform](https://img.shields.io/badge/platform-Windows-57d2d2)](#systemanforderungen)
 [![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--or--later-9d69e3)](#lizenz)
-[![Status](https://img.shields.io/badge/status-Prototyp-acidgreen)](#projektstatus)
+[![Status](https://img.shields.io/badge/status-1.0-acidgreen)](#projektstatus)
 
 ## Inhalt
 
 - [Was ist K.L.A.U.S.?](#was-ist-klaus)
 - [Projektstatus](#projektstatus)
+- [Neu in v1.0](#neu-in-v10)
 - [Neu in v0.13](#neu-in-v013)
 - [Download und Start](#download-und-start)
 - [Das Instrument](#das-instrument)
@@ -59,13 +60,25 @@ Das Resultat soll sowohl ein **Live-Instrument** als auch ein **Kompositionssequ
 
 ## Projektstatus
 
-K.L.A.U.S. ist ein funktionierender **v0.13-Prototyp**. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, bedingte Trigger, Ratchets, Live-Skips, Arpeggiator mit Presets, Geräteprofile für Drumcomputer, MIDI-Clock, Reihen- und Szenengenerator, Performance Capture, Composer mit Markern und CC-Automation sowie MIDI-Import und -Export sind real implementiert. Ein eigener Sequencer-Thread plant alle Noten und Clock-Pulse mit exakten Zeitpunkten. Das ist keine statische Designstudie.
+K.L.A.U.S. ist mit **v1.0** erwachsen geworden, zumindest so erwachsen, wie ein Sequencer mit Kaffeetasse werden kann: Er lässt sich installieren, öffnet Projekte per Doppelklick und bringt Beispiele mit. MIDI-Ein- und -Ausgabe, Transport, Ketten, Pattern, Szenen, polyphone Steps, Probability, bedingte Trigger, Ratchets, Live-Skips, Arpeggiator mit Presets, Geräteprofile für Drumcomputer, MIDI-Clock, Reihen- und Szenengenerator, Performance Capture, Composer mit Markern und CC-Automation sowie MIDI-Import und -Export sind real implementiert. Ein eigener Sequencer-Thread plant alle Noten und Clock-Pulse mit exakten Zeitpunkten. Das ist keine statische Designstudie.
 
-Gleichzeitig gilt: Der Prototyp ist noch kein sicherheitskritisches Bühnenbetriebssystem für eine Marsmission. Vor einem Konzert sollte mensch das Setup mit dem eigenen MIDI-Interface und den verwendeten Instrumenten testen.
+Gleichzeitig gilt: Auch v1.0 ist kein sicherheitskritisches Bühnenbetriebssystem für eine Marsmission. Vor einem Konzert sollte mensch das Setup mit dem eigenen MIDI-Interface und den verwendeten Instrumenten testen.
+
+## Neu in v1.0
+
+`v1.0.0` ist die erste Version, die sich wie ein fertiges Programm benimmt. Musikalisch ist alles aus v0.13 an Bord; neu ist alles drumherum.
+
+- **[Installer](#download-und-start):** ohne Adminrechte, mit Startmenü, optionaler Desktop-Verknüpfung und Dateizuordnung. Ein Doppelklick auf eine `.klaus58`-Datei öffnet das Projekt. Die portable EXE gibt es weiterhin.
+- **[Projektbrowser](#projektbrowser):** zuletzt geöffnete Projekte und der Projektordner als Karten, neues Projekt, Rückfrage bei ungesicherten Änderungen; auf Wunsch gleich beim Start.
+- **Beispielprojekte:** „Night Drive“, „Kosmische Kadenz“ und „Pendel in A-Moll“ zum Loslegen.
+- **Eigenes Symbol:** die orangefarbene 58-Plakette von Klaus' Overall, jetzt auch in Taskleiste und Startmenü.
+- **[Nachprüfbar statt signiert](#unsigniert-aber-nachprüfbar):** Prüfsummen und eine Build-Attestation von GitHub für jede Datei im Release.
+
+Neue Projekte heißen `Name.klaus58`. Ältere `.klaus58.json`-Projekte öffnen weiterhin.
 
 ## Neu in v0.13
 
-`v0.13.0` ist das erste Release seit v0.9.6 und bündelt vier Entwicklungsstufen. Klaus hat in dieser Zeit ein eigenes Uhrwerk bekommen, würfeln gelernt, Kurven gezeichnet und angefangen, fremde Partituren zu lesen. Die vollständige Liste steht im [CHANGELOG](CHANGELOG.md).
+`v0.13.0` war das erste Release seit v0.9.6 und bündelt vier Entwicklungsstufen. Klaus hat in dieser Zeit ein eigenes Uhrwerk bekommen, würfeln gelernt, Kurven gezeichnet und angefangen, fremde Partituren zu lesen. Die vollständige Liste steht im [CHANGELOG](CHANGELOG.md).
 
 ### v0.13 – Klaus liest fremde Partituren
 
@@ -185,8 +198,8 @@ K.L.A.U.S. wird bewusst ohne Codesignierung veröffentlicht. Zertifikate kosten 
 
 Ob die EXE wirklich aus diesem Repository stammt, lässt sich trotzdem prüfen:
 
-- **Prüfsumme:** Jedes Release nennt die SHA-256 der EXE. Unter Windows: `Get-FileHash .\KLAUS-Sequencer-58-v0.13.0.exe`
-- **Build-Attestation:** Ab dem nächsten Release belegt GitHub kryptografisch, welcher Commit und welcher Workflow die EXE gebaut haben. Mit der GitHub-CLI: `gh attestation verify .\KLAUS-Sequencer-58-vX.Y.Z.exe -R kolkrabeofdoom/klaus-sequencer-58`
+- **Prüfsumme:** Jedes Release nennt die SHA-256 von Installer und EXE. Unter Windows: `Get-FileHash .\KLAUS-Sequencer-58-Setup-vX.Y.Z.exe`
+- **Build-Attestation:** Seit v1.0 belegt GitHub kryptografisch, welcher Commit und welcher Workflow Installer und EXE gebaut haben. Mit der GitHub-CLI: `gh attestation verify .\KLAUS-Sequencer-58-Setup-vX.Y.Z.exe -R kolkrabeofdoom/klaus-sequencer-58`
 - **Selbst bauen:** Der Quellcode ist vollständig öffentlich; die EXE lässt sich lokal aus diesem Repository erzeugen (siehe [Selbst bauen](#selbst-bauen)).
 
 Klaus trägt also keinen gekauften Dienstausweis, aber eine lückenlose Herkunftsurkunde.
