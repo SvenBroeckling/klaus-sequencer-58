@@ -44,6 +44,14 @@ impl KlausApp {
         let mut remove_take = false;
         let mut move_event = None;
         let mut selected_event = self.selected_performance_event;
+        let mut take_edit = None;
+        let mut zoom_edit = None;
+        let mut range_from = self.take_range_start + 1;
+        let mut range_to = self.take_range_end.max(self.take_range_start + 1);
+        let mut paste_bar = self.take_paste_bar + 1;
+        let zoom = self.performance_zoom;
+        let has_clipboard = self.take_clipboard.is_some();
+        let editable = !capture_active && !playback_active;
 
         egui::Window::new("PERFORMANCE CAPTURE")
             .open(&mut open)
@@ -209,80 +217,107 @@ impl KlausApp {
                 ui.separator();
 
                 let timeline_max = last_pulse.max(loop_end).max(96);
-                let (timeline_rect, _) = ui.allocate_exact_size(
-                    egui::vec2(ui.available_width(), 74.0),
-                    Sense::hover(),
-                );
-                ui.painter().rect_filled(
-                    timeline_rect,
-                    5.0,
-                    Color32::from_rgb(13, 21, 25),
-                );
-                let pulse_x = |pulse: u64| {
-                    timeline_rect.left()
-                        + timeline_rect.width() * pulse.min(timeline_max) as f32
-                            / timeline_max as f32
-                };
-                for pulse in (0..=timeline_max).step_by(24) {
-                    let x = pulse_x(pulse);
-                    let is_bar = pulse % 96 == 0;
-                    ui.painter().line_segment(
-                        [egui::pos2(x, timeline_rect.top()), egui::pos2(x, timeline_rect.bottom())],
-                        Stroke::new(
-                            if is_bar { 1.5_f32 } else { 0.5_f32 },
-                            if is_bar { theme::ORANGE } else { Color32::from_rgb(50, 65, 70) },
-                        ),
-                    );
-                    if is_bar {
-                        ui.painter().text(
-                            egui::pos2(x + 4.0, timeline_rect.top() + 4.0),
-                            egui::Align2::LEFT_TOP,
-                            format!("{}", pulse / 96 + 1),
-                            egui::FontId::monospace(9.0),
-                            theme::MUTED,
-                        );
-                    }
-                }
-                if loop_enabled && loop_end > loop_start {
-                    let loop_rect = egui::Rect::from_min_max(
-                        egui::pos2(pulse_x(loop_start), timeline_rect.top() + 18.0),
-                        egui::pos2(pulse_x(loop_end), timeline_rect.bottom()),
+                egui::ScrollArea::horizontal()
+                    .id_salt("performance_timeline")
+                    .show(ui, |ui| {
+                    let timeline_width = zoom.map_or(ui.available_width(), |pixels_per_bar| {
+                        (timeline_max as f32 / 96.0 * pixels_per_bar).max(ui.available_width())
+                    });
+                    let (timeline_rect, _) = ui.allocate_exact_size(
+                        egui::vec2(timeline_width, 74.0),
+                        Sense::hover(),
                     );
                     ui.painter().rect_filled(
-                        loop_rect,
+                        timeline_rect,
+                        5.0,
+                        Color32::from_rgb(13, 21, 25),
+                    );
+                    let pulse_x = |pulse: u64| {
+                        timeline_rect.left()
+                            + timeline_rect.width() * pulse.min(timeline_max) as f32
+                                / timeline_max as f32
+                    };
+                    for pulse in (0..=timeline_max).step_by(24) {
+                        let x = pulse_x(pulse);
+                        let is_bar = pulse % 96 == 0;
+                        ui.painter().line_segment(
+                            [egui::pos2(x, timeline_rect.top()), egui::pos2(x, timeline_rect.bottom())],
+                            Stroke::new(
+                                if is_bar { 1.5_f32 } else { 0.5_f32 },
+                                if is_bar { theme::ORANGE } else { Color32::from_rgb(50, 65, 70) },
+                            ),
+                        );
+                        if is_bar {
+                            ui.painter().text(
+                                egui::pos2(x + 4.0, timeline_rect.top() + 4.0),
+                                egui::Align2::LEFT_TOP,
+                                format!("{}", pulse / 96 + 1),
+                                egui::FontId::monospace(9.0),
+                                theme::MUTED,
+                            );
+                        }
+                    }
+                    if loop_enabled && loop_end > loop_start {
+                        let loop_rect = egui::Rect::from_min_max(
+                            egui::pos2(pulse_x(loop_start), timeline_rect.top() + 18.0),
+                            egui::pos2(pulse_x(loop_end), timeline_rect.bottom()),
+                        );
+                        ui.painter().rect_filled(
+                            loop_rect,
+                            3.0,
+                            Color32::from_rgba_unmultiplied(157, 105, 227, 38),
+                        );
+                    }
+                    let range_rect = egui::Rect::from_min_max(
+                        egui::pos2(
+                            pulse_x(u64::from(range_from - 1) * 96),
+                            timeline_rect.top() + 14.0,
+                        ),
+                        egui::pos2(pulse_x(u64::from(range_to) * 96), timeline_rect.bottom()),
+                    );
+                    ui.painter().rect_filled(
+                        range_rect,
                         3.0,
-                        Color32::from_rgba_unmultiplied(157, 105, 227, 38),
+                        Color32::from_rgba_unmultiplied(160, 220, 60, 30),
                     );
-                }
-                for (index, event) in events.iter().enumerate() {
-                    let x = pulse_x(event.pulse);
-                    let y = timeline_rect.center().y + (index % 3) as f32 * 11.0 - 11.0;
-                    let marker = egui::Rect::from_center_size(
-                        egui::pos2(x, y),
-                        egui::vec2(30.0, 40.0),
+                    let paste_x = pulse_x(u64::from(paste_bar - 1) * 96);
+                    ui.painter().line_segment(
+                        [
+                            egui::pos2(paste_x, timeline_rect.top()),
+                            egui::pos2(paste_x, timeline_rect.bottom()),
+                        ],
+                        Stroke::new(2.0_f32, theme::VIOLET),
                     );
-                    let response = ui.interact(
-                        marker,
-                        ui.id().with(("performance_event", index)),
-                        Sense::click_and_drag(),
-                    );
-                    if !capture_active && !playback_active && response.clicked() {
-                        selected_event = Some(index);
+                    for (index, event) in events.iter().enumerate() {
+                        let x = pulse_x(event.pulse);
+                        let y = timeline_rect.center().y + (index % 3) as f32 * 11.0 - 11.0;
+                        let marker = egui::Rect::from_center_size(
+                            egui::pos2(x, y),
+                            egui::vec2(30.0, 40.0),
+                        );
+                        let response = ui.interact(
+                            marker,
+                            ui.id().with(("performance_event", index)),
+                            Sense::click_and_drag(),
+                        );
+                        if !capture_active && !playback_active && response.clicked() {
+                            selected_event = Some(index);
+                        }
+                        if !capture_active && !playback_active && response.dragged() {
+                            let relative = ((response.interact_pointer_pos().map_or(x, |pos| pos.x)
+                                - timeline_rect.left())
+                                / timeline_rect.width())
+                                .clamp(0.0, 1.0);
+                            move_event = Some((index, (relative * timeline_max as f32).round() as u64));
+                            selected_event = Some(index);
+                        }
+                        ui.painter().circle_filled(
+                            egui::pos2(x, y),
+                            if selected_event == Some(index) { 7.0 } else { 5.0 },
+                            if selected_event == Some(index) { theme::ACID } else { theme::CYAN },
+                        );
                     }
-                    if !capture_active && !playback_active && response.dragged() {
-                        let relative = ((response.interact_pointer_pos().map_or(x, |pos| pos.x)
-                            - timeline_rect.left())
-                            / timeline_rect.width())
-                            .clamp(0.0, 1.0);
-                        move_event = Some((index, (relative * timeline_max as f32).round() as u64));
-                        selected_event = Some(index);
-                    }
-                    ui.painter().circle_filled(
-                        egui::pos2(x, y),
-                        if selected_event == Some(index) { 7.0 } else { 5.0 },
-                        if selected_event == Some(index) { theme::ACID } else { theme::CYAN },
-                    );
-                }
+                    });
                 ui.horizontal_wrapped(|ui| {
                     ui.checkbox(
                         &mut loop_enabled,
@@ -303,6 +338,64 @@ impl KlausApp {
                         [52.0, 30.0],
                         egui::DragValue::new(&mut loop_passes).range(2..=16),
                     );
+                });
+                ui.horizontal_wrapped(|ui| {
+                    let tool = |ui: &mut egui::Ui, label: &str, enabled: bool| {
+                        ui.add_enabled(
+                            enabled,
+                            egui::Button::new(RichText::new(label).size(11.0))
+                                .min_size(egui::vec2(40.0, 32.0)),
+                        )
+                        .clicked()
+                    };
+                    ui.label(RichText::new("BEREICH TAKT").color(theme::ACID));
+                    ui.add_sized([52.0, 30.0], egui::DragValue::new(&mut range_from).range(1..=9999));
+                    ui.label(RichText::new("BIS").color(theme::MUTED));
+                    ui.add_sized(
+                        [52.0, 30.0],
+                        egui::DragValue::new(&mut range_to).range(range_from..=9999),
+                    );
+                    if tool(ui, "= BLOCK", editable) {
+                        take_edit = Some(TakeEdit::RangeFromLoop);
+                    }
+                    if tool(ui, "= GANZER TAKE", editable) {
+                        take_edit = Some(TakeEdit::RangeWholeTake);
+                    }
+                    if tool(ui, "KOPIEREN", editable) {
+                        take_edit = Some(TakeEdit::Copy);
+                    }
+                    if tool(ui, "BEREICH ENTFERNEN", editable) {
+                        take_edit = Some(TakeEdit::RemoveRange);
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    let tool = |ui: &mut egui::Ui, label: &str, enabled: bool| {
+                        ui.add_enabled(
+                            enabled,
+                            egui::Button::new(RichText::new(label).size(11.0))
+                                .min_size(egui::vec2(40.0, 32.0)),
+                        )
+                        .clicked()
+                    };
+                    ui.label(RichText::new("ZIEL TAKT").color(theme::VIOLET));
+                    ui.add_sized([52.0, 30.0], egui::DragValue::new(&mut paste_bar).range(1..=9999));
+                    if tool(ui, "EINFÜGEN", editable && has_clipboard) {
+                        take_edit = Some(TakeEdit::Insert);
+                    }
+                    if tool(ui, "ÜBERLAGERN", editable && has_clipboard) {
+                        take_edit = Some(TakeEdit::Overlay);
+                    }
+                    ui.separator();
+                    ui.label(RichText::new("ZOOM").color(theme::MUTED).size(9.0));
+                    if tool(ui, "-", true) {
+                        zoom_edit = Some(TakeZoom::Out);
+                    }
+                    if tool(ui, "+", true) {
+                        zoom_edit = Some(TakeZoom::In);
+                    }
+                    if tool(ui, "EINPASSEN", true) {
+                        zoom_edit = Some(TakeZoom::Fit);
+                    }
                 });
                 ui.label(
                     RichText::new("MARKER ANTIPPEN UND ZIEHEN · RASTER: 24 PPQN")
@@ -484,5 +577,109 @@ impl KlausApp {
             self.transport.performance_playback_cursor = 0;
             self.transport.performance_status = "EREIGNIS ENTFERNT".to_owned();
         }
+        self.take_range_start = range_from.max(1) - 1;
+        self.take_range_end = range_to.max(range_from);
+        self.take_paste_bar = paste_bar.max(1) - 1;
+        if let Some(edit) = zoom_edit {
+            self.performance_zoom = match edit {
+                TakeZoom::In => Some(self.performance_zoom.unwrap_or(48.0) * 1.5),
+                TakeZoom::Out => Some(self.performance_zoom.unwrap_or(48.0) / 1.5),
+                TakeZoom::Fit => None,
+            }
+            .map(|zoom| zoom.clamp(8.0, 240.0));
+        }
+        if editable && let Some(edit) = take_edit {
+            self.apply_take_edit(edit);
+        }
     }
+
+    /// Bearbeitet den aktiven Take in Takt-Bereichen (siehe `take_edit`).
+    pub(super) fn apply_take_edit(&mut self, edit: TakeEdit) {
+        let start = u64::from(self.take_range_start) * 96;
+        let end = u64::from(self.take_range_end) * 96;
+        let at = u64::from(self.take_paste_bar) * 96;
+        let bars = format!(
+            "TAKTE {}–{}",
+            self.take_range_start + 1,
+            self.take_range_end
+        );
+        let Project {
+            performance_timeline,
+            performance_takes,
+            active_performance_take,
+            ..
+        } = &mut self.project;
+        let mut loop_block = performance_takes
+            .get(*active_performance_take)
+            .and_then(|take| take.loop_block.clone());
+        let status = match edit {
+            TakeEdit::RangeFromLoop => {
+                if let Some(block) = &loop_block {
+                    self.take_range_start = (block.start_pulse / 96) as u32;
+                    self.take_range_end = block.end_pulse.div_ceil(96).max(1) as u32;
+                    "BEREICH = WIEDERHOLUNGSBLOCK".to_owned()
+                } else {
+                    "KEIN WIEDERHOLUNGSBLOCK".to_owned()
+                }
+            }
+            TakeEdit::RangeWholeTake => {
+                let last = performance_timeline.last().map_or(96, |event| event.pulse);
+                self.take_range_start = 0;
+                self.take_range_end = last.div_ceil(96).max(1) as u32;
+                "BEREICH = GANZER TAKE".to_owned()
+            }
+            TakeEdit::Copy => {
+                let clipboard = take_edit::copy_range(performance_timeline, start, end);
+                let status = format!("{bars} KOPIERT · {} EVENTS", clipboard.events.len());
+                self.take_clipboard = Some(clipboard);
+                status
+            }
+            TakeEdit::Insert | TakeEdit::Overlay => {
+                let Some(clipboard) = self.take_clipboard.clone() else {
+                    self.transport.performance_status = "ZWISCHENABLAGE LEER".to_owned();
+                    return;
+                };
+                let target = self.take_paste_bar + 1;
+                if edit == TakeEdit::Insert {
+                    take_edit::insert(performance_timeline, &mut loop_block, at, &clipboard);
+                    format!(
+                        "{} TAKTE AB TAKT {target} EINGEFÜGT",
+                        clipboard.length.div_ceil(96)
+                    )
+                } else {
+                    take_edit::overlay(performance_timeline, at, &clipboard);
+                    format!("AB TAKT {target} ÜBERLAGERT")
+                }
+            }
+            TakeEdit::RemoveRange => {
+                take_edit::remove_range(performance_timeline, &mut loop_block, start, end);
+                format!("{bars} ENTFERNT")
+            }
+        };
+        if let Some(take) = performance_takes.get_mut(*active_performance_take) {
+            take.loop_block = loop_block;
+        }
+        self.project.sync_active_performance_take();
+        self.transport.performance_playback_cursor = 0;
+        self.selected_performance_event = None;
+        self.transport.performance_status = status;
+    }
+}
+
+/// Bearbeitungen des aktiven Takes in Takt-Bereichen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TakeEdit {
+    RangeFromLoop,
+    RangeWholeTake,
+    Copy,
+    Insert,
+    Overlay,
+    RemoveRange,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TakeZoom {
+    In,
+    Out,
+    Fit,
 }

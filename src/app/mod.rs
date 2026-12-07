@@ -23,6 +23,7 @@ use crate::persistence::{default_autosave_path, load_project, save_project_atomi
 use crate::presets::{ArpPreset, PresetLibrary, default_preset_path, load_presets, save_presets};
 use crate::sequencer::{SequencerCore, SequencerThread, SharedCore, lock};
 use crate::step_edit::{self, StepClipboard, StepRange};
+use crate::take_edit::{self, TakeClipboard};
 use crate::theme;
 use crate::transport::{Transport, TransportOutput};
 
@@ -147,6 +148,14 @@ pub struct KlausApp {
     selected_automation_point: Option<usize>,
     /// Gerade gezogener Automationspunkt (Spur, Punkt).
     automation_drag: Option<(usize, usize)>,
+    /// Takt-Bereich im Performance-Fenster: Anfang (ab 0) und Ende (exklusiv).
+    take_range_start: u32,
+    take_range_end: u32,
+    /// Zieltakt (ab 0) für Einfügen und Überlagern.
+    take_paste_bar: u32,
+    take_clipboard: Option<TakeClipboard>,
+    /// Pixel pro Takt der Take-Zeitleiste; `None` = an die Breite angepasst.
+    performance_zoom: Option<f32>,
 }
 
 impl KlausApp {
@@ -367,6 +376,11 @@ impl KlausApp {
             selected_automation_lane: None,
             selected_automation_point: None,
             automation_drag: None,
+            take_range_start: 0,
+            take_range_end: 1,
+            take_paste_bar: 0,
+            take_clipboard: None,
+            performance_zoom: None,
         }
     }
 }
@@ -797,6 +811,51 @@ mod tests {
         app.autosave_path = autosave.clone();
         app.project = crate::model::Project::demo();
         (ctx, app, autosave)
+    }
+
+    #[test]
+    fn take_range_copy_and_insert_shift_the_rest_of_the_take() {
+        use crate::model::{PerformanceAction, PerformanceEvent};
+        let (_ctx, mut app, autosave) = test_app("take-clipboard");
+        let skip = |pulse, step| PerformanceEvent {
+            pulse,
+            action: PerformanceAction::LiveSkip {
+                lane: 0,
+                step,
+                enabled: true,
+            },
+        };
+        app.project.performance_timeline = vec![
+            PerformanceEvent {
+                pulse: 0,
+                action: PerformanceAction::TransportStart,
+            },
+            skip(24, 1),
+            skip(120, 2),
+            PerformanceEvent {
+                pulse: 192,
+                action: PerformanceAction::TransportStop,
+            },
+        ];
+        app.project.sync_active_performance_take();
+
+        // Takt 2 kopieren und vor Takt 1 einfügen.
+        app.take_range_start = 1;
+        app.take_range_end = 2;
+        app.apply_take_edit(super::performance::TakeEdit::Copy);
+        app.take_paste_bar = 0;
+        app.apply_take_edit(super::performance::TakeEdit::Insert);
+        let pulses: Vec<u64> = app
+            .project
+            .performance_timeline
+            .iter()
+            .map(|event| event.pulse)
+            .collect();
+        assert_eq!(pulses, vec![0, 24, 120, 216, 288]);
+        let take = &app.project.performance_takes[app.project.active_performance_take];
+        assert_eq!(take.events, app.project.performance_timeline);
+        drop(app);
+        let _ = std::fs::remove_file(autosave);
     }
 
     #[test]
